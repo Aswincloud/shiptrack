@@ -107,3 +107,15 @@ export function decodeEntities(s: string): string {
 export function stripTags(html: string): string {
   return decodeEntities(html.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
 }
+
+/**
+ * True when `v` is a plain object whose listed fields are each a string or
+ * absent. Carriers check upstream JSON with this before parsing, so a changed
+ * shape ({"title": 7}, null entries) becomes an upstream_error instead of a
+ * TypeError and a generic 500.
+ */
+export function hasStringFields(v: unknown, keys: readonly string[]): boolean {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
+  const o = v as Record<string, unknown>;
+  return keys.every((k) => o[k] === undefined || o[k] === null || typeof o[k] === "string");
+}

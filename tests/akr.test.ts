@@ -44,8 +44,14 @@ describe("akr parser", () => {
   });
 
   it("treats a malformed timeline entry as an upstream error", async () => {
-    stubFetch([{ body: JSON.stringify({ status: "success", data: { statusLabel: "x", timeline: [null] } }) }]);
-    await expect(akr.track("A3983104")).rejects.toMatchObject({ code: "upstream_error" });
+    for (const data of [
+      { statusLabel: "x", timeline: [null] },
+      { statusLabel: "x", timeline: [{ title: 7 }] },
+      { statusLabel: 7, timeline: [] },
+    ]) {
+      stubFetch([{ body: JSON.stringify({ status: "success", data }) }]);
+      await expect(akr.track("A3983104")).rejects.toMatchObject({ code: "upstream_error" });
+    }
   });
 
   it("rejects numbers that aren't one letter + 6-7 digits before any fetch", async () => {

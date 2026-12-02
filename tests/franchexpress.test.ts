@@ -61,8 +61,10 @@ describe("franchexpress parser", () => {
   });
 
   it("treats a null scan entry as an upstream error, not a crash", async () => {
-    stubFetch([{ body: JSON.stringify({ status: "success", data: { dl_status_txt: "In Transit", tracking: [null] } }) }]);
-    await expect(franchexpress.track("22638510764")).rejects.toMatchObject({ code: "upstream_error" });
+    for (const tracking of [[null], [{ trans_for: 7 }]]) {
+      stubFetch([{ body: JSON.stringify({ status: "success", data: { dl_status_txt: "In Transit", tracking } }) }]);
+      await expect(franchexpress.track("22638510764")).rejects.toMatchObject({ code: "upstream_error" });
+    }
   });
 
   it("rejects free text before any fetch", async () => {

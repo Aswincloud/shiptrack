@@ -1,5 +1,5 @@
 import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult } from "./types";
-import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt } from "./normalize";
+import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, hasStringFields } from "./normalize";
 import { validTrackingNumber, normaliseTrackingNumber } from "./validate";
 
 // AKR Express Parcel Service (akrexpress.com) publishes no developer API.
@@ -166,7 +166,10 @@ export const akr: Carrier = {
     }
     const data = body.data as AkrData;
     const steps: unknown[] = Array.isArray(data.timeline) ? data.timeline : [];
-    if (!steps.every((s) => typeof s === "object" && s !== null && !Array.isArray(s))) {
+    if (
+      !hasStringFields(data, ["bookingStation", "destination", "deliveryDay", "status", "statusLabel"]) ||
+      !steps.every((s) => hasStringFields(s, ["title", "loc", "time"]))
+    ) {
       throw new CarrierError("Unexpected AKR Express response.", "upstream_error", 502);
     }
 
