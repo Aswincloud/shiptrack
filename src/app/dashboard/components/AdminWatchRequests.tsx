@@ -16,6 +16,7 @@ const CARRIER_LABELS: Record<string, string> = {
   tpc: "Professional Couriers",
   amazon: "Amazon Shipping",
   ekart: "Ekart (Flipkart)",
+  franchexpress: "Franch Express",
 };
 
 // How a watch request is doing, in the operator's terms rather than the

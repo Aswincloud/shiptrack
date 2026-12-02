@@ -22,6 +22,8 @@ const CANDIDATES: { id: string; pattern: RegExp }[] = [
   { id: "delhivery", pattern: /^[0-9]{11,14}$/ },
   { id: "bluedart", pattern: /^[0-9]{6,20}$/ },
   { id: "stcourier", pattern: /^[0-9]{6,11}$/ },
+  // Franch Express AWBs seen so far are 11 digits (e.g. "22638510764").
+  { id: "franchexpress", pattern: /^[0-9]{10,12}$/ },
   // Anything alphanumeric can be a Shiprocket AWB.
   { id: "shiprocket", pattern: /^[A-Za-z0-9-]{6,30}$/ },
 ];

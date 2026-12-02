@@ -9,6 +9,7 @@ const FORMATS: Record<string, { pattern: RegExp; upper?: boolean }> = {
   bluedart: { pattern: /^[0-9]{6,20}$/ },
   delhivery: { pattern: /^[0-9]{8,20}$/ },
   ekart: { pattern: /^[A-Z]{2,6}[0-9]{6,14}$/, upper: true },
+  franchexpress: { pattern: /^[A-Za-z0-9]{6,20}$/ },
   shiprocket: { pattern: /^[A-Za-z0-9-]{6,30}$/ },
   stcourier: { pattern: /^[0-9]{6,11}$/ },
   tpc: { pattern: /^[A-Z0-9]{6,20}$/, upper: true },
