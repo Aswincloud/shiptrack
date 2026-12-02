@@ -92,6 +92,43 @@ function titleFromCode(code: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
+// Amazon's times ("Dec 2, 2026, 6:03:32 AM") carry no zone but are UTC: the
+// tracker SPA converts them to the viewer's zone, and the promised delivery
+// "Dec 9, 2026, 6:29:00 PM" is 11:59 PM IST, the end of the promised day.
+// Every other carrier stamps IST, which is what dates.ts assumes for a
+// zone-less string, so convert these to explicit ISO UTC here. Anything that
+// isn't this shape (already ISO, or new) passes through untouched.
+const AMAZON_TIME = /^([A-Za-z]{3,4})\s+(\d{1,2}),\s*(\d{4}),\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AP]M)$/i;
+const MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MON_TITLE = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function amazonTimeToIso(raw: string | undefined): string | undefined {
+  if (!raw) return raw;
+  const m = raw.trim().replace(/\s+/g, " ").match(AMAZON_TIME);
+  if (!m) return raw;
+  const mo = MON.indexOf(m[1].toLowerCase().slice(0, 3));
+  if (mo < 0) return raw;
+  let h = Number(m[4]) % 12;
+  if (m[7].toUpperCase() === "PM") h += 12;
+  const t = Date.UTC(Number(m[3]), mo, Number(m[2]), h, Number(m[5]), Number(m[6] ?? 0));
+  return Number.isFinite(t) ? new Date(t).toISOString().replace(".000Z", "Z") : raw;
+}
+
+/**
+ * The string Amazon originally sent for an ISO time made by amazonTimeToIso
+ * ("2026-12-02T06:03:32Z" -> "Dec 2, 2026, 6:03:32 AM"). The poller uses it
+ * once per watch: a watch whose last_event_hash was built from the old,
+ * zone-less string must not see the conversion as a new scan and email its
+ * owner. Remove once no active Amazon watch predates the conversion.
+ */
+export function amazonLegacyTime(iso: string): string | undefined {
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})Z$/);
+  if (!m) return undefined;
+  const h24 = Number(m[4]);
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${MON_TITLE[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}, ${h12}:${m[5]}:${m[6]} ${h24 < 12 ? "AM" : "PM"}`;
+}
+
 function formatLocation(loc: { city?: string; stateProvince?: string; postalCode?: string } | undefined): string | undefined {
   if (!loc) return undefined;
   const parts = [loc.city, loc.stateProvince, loc.postalCode].filter((p) => p && p.trim());
@@ -136,7 +173,7 @@ function parseEvents(history: AmazonEvent[] | undefined): TrackingEvent[] {
     const description = titleFromCode(code);
     if (!description) continue;
     events.push({
-      timestamp: ev.eventTime ?? "",
+      timestamp: amazonTimeToIso(ev.eventTime) ?? "",
       status: mapEventCode(code),
       location: formatLocation(ev.location),
       description,
@@ -215,7 +252,7 @@ export const amazon: Carrier = {
       carrier: "amazon",
       trackingNumber: cleaned,
       status,
-      estimatedDelivery: meta?.expectedDeliveryDate?.date || meta?.promisedDeliveryDate?.date || undefined,
+      estimatedDelivery: amazonTimeToIso(meta?.expectedDeliveryDate?.date || meta?.promisedDeliveryDate?.date || undefined),
       origin,
       events,
       fetchedAt: new Date().toISOString(),

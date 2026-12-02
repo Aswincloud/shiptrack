@@ -17,6 +17,7 @@ import {
 import { sendEmail, watchExpiredEmail } from "../../src/lib/email";
 import { signToken } from "../../src/lib/tokens";
 import { getCarrier } from "../../src/carriers/registry";
+import { amazonLegacyTime } from "../../src/carriers/amazon";
 import { emailResend } from "../../src/notifiers/email-resend";
 import { whatsappMeta, shouldNotifyWhatsapp } from "../../src/notifiers/whatsapp";
 import { CarrierError, trackOptionsFromEnv } from "../../src/carriers/types";
@@ -130,6 +131,19 @@ async function processWatch(env: Env, w: WatchRow): Promise<void> {
   const status = result.status !== "unknown" ? result.status : latest.status;
 
   const hash = await sha256Hex(`${latest.timestamp}|${latest.rawCode ?? ""}|${latest.description}`);
+
+  // Amazon times switched from Amazon's zone-less string to ISO UTC (see
+  // amazonTimeToIso). For a watch last hashed from the old string, the same
+  // scan would hash differently and email its owner a "new" event. Recognise
+  // that case, store the new hash silently, and carry on as "no new scan".
+  if (hash !== w.last_event_hash && w.carrier === "amazon") {
+    const legacy = amazonLegacyTime(latest.timestamp);
+    if (legacy && (await sha256Hex(`${legacy}|${latest.rawCode ?? ""}|${latest.description}`)) === w.last_event_hash) {
+      await markPolled(env.DB, w.id, { lastEventHash: hash, estimatedDelivery: eta, pollOutcome: "ok" });
+      return;
+    }
+  }
+
   if (hash === w.last_event_hash) {
     // No new scan since last poll. Still re-affirm terminality so a watch that
     // reached a terminal status without ever being marked complete (a pre-fix
