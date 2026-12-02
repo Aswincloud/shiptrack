@@ -13,6 +13,8 @@
 const CANDIDATES: { id: string; pattern: RegExp }[] = [
   // Four letters + ten digits: Ekart / Flipkart (e.g. "FMPP4307095480").
   { id: "ekart", pattern: /^[A-Z]{4}[0-9]{10}$/i },
+  // One letter + 6-7 digits: AKR Express LR numbers (e.g. "A3983104").
+  { id: "akr", pattern: /^[A-Z][0-9]{6,7}$/i },
   // Letter prefix + digits: TPC consignment numbers (e.g. "CHE123456789").
   { id: "tpc", pattern: /^[A-Z]{2,5}[0-9]{4,15}$/i },
   // Digit-only shapes, most-specific length ranges first.

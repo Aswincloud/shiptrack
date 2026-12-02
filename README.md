@@ -14,6 +14,7 @@ Currently supports:
 - **ST Courier** (India)
 - **The Professional Couriers** (India)
 - **Franch Express** (India)
+- **AKR Express** (India — LR numbers)
 - **Amazon Shipping** (India)
 - **Ekart** (India — Flipkart's courier)
 - **Shiprocket** (couriers shipped via Shiprocket)
@@ -128,6 +129,23 @@ answers HTTP 200 with `{"status":"error","data":[]}`, which the carrier reports
 as `not_found`. The reply also includes the sender's and recipient's names and
 addresses. Any visitor can look up any AWB, so these are never copied into the
 result. There is no expected-delivery date.
+
+### AKR Express
+
+No credentials required. The tracking page on akrexpress.com posts the LR
+number to WordPress's admin-ajax, with no nonce or captcha, and the carrier
+calls it the same way:
+
+```
+POST https://akrexpress.com/wp-admin/admin-ajax.php
+action=akr_lr_track&lr_number=<LR>
+```
+
+LR numbers are one letter and 6-7 digits (`A3983104`). The reply is JSON with
+the booking station, destination, a summary status (`delivered` once
+delivered) and a newest-first timeline. An unknown LR answers HTTP 404, which
+the carrier reports as `not_found`. The reply holds no sender or recipient
+details. There is no expected-delivery date.
 
 ### The Professional Couriers (TPC)
 

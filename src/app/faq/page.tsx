@@ -15,14 +15,14 @@ const QA: { q: string; a: React.ReactNode; aText: string }[] = [
     a: (
       <>
         A free, open-source courier tracker. Today it supports Blue Dart,
-        Delhivery, ST Courier, The Professional Couriers, Franch Express, Amazon
-        Shipping, and
+        Delhivery, ST Courier, The Professional Couriers, Franch Express, AKR Express,
+        Amazon Shipping, and
         Shiprocket (which resolves most other Indian couriers — Ekart,
         XpressBees, DTDC and more). More carriers will follow.
       </>
     ),
     aText:
-      "A free, open-source courier tracker. Today it supports Blue Dart, Delhivery, ST Courier, The Professional Couriers, Franch Express, Amazon Shipping, and Shiprocket (which resolves most other Indian couriers — Ekart, XpressBees, DTDC and more). More carriers will follow.",
+      "A free, open-source courier tracker. Today it supports Blue Dart, Delhivery, ST Courier, The Professional Couriers, Franch Express, AKR Express, Amazon Shipping, and Shiprocket (which resolves most other Indian couriers — Ekart, XpressBees, DTDC and more). More carriers will follow.",
   },
   {
     q: "How much does it cost?",

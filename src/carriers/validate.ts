@@ -1,10 +1,11 @@
 // The tracking-number format each carrier accepts, after that carrier's own
-// normalisation (trim; upper-case for Ekart and TPC). This is the single source
+// normalisation (trim; upper-case for AKR, Ekart and TPC). This is the single source
 // of truth: each carrier's track() rejects anything that fails it, and creating
 // a watch checks it too, so a watch can only ever be made for a number its
 // carrier could actually track — never free text an attacker wants to see
 // repeated in an email we send.
 const FORMATS: Record<string, { pattern: RegExp; upper?: boolean }> = {
+  akr: { pattern: /^[A-Z][0-9]{6,7}$/, upper: true },
   amazon: { pattern: /^[0-9]{10,18}$/ },
   bluedart: { pattern: /^[0-9]{6,20}$/ },
   delhivery: { pattern: /^[0-9]{8,20}$/ },
