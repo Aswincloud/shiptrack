@@ -25,6 +25,7 @@ const CARRIER_LABELS: Record<string, string> = {
   tpc: "Professional Couriers",
   amazon: "Amazon Shipping",
   ekart: "Ekart (Flipkart)",
+  franchexpress: "Franch Express",
 };
 function labelForCarrier(id: string): string {
   return CARRIER_LABELS[id] ?? id;
@@ -307,6 +308,7 @@ export default function Home() {
           <option value="tpc">Professional Couriers (TPC)</option>
           <option value="amazon">Amazon Shipping</option>
           <option value="ekart">Ekart (Flipkart)</option>
+          <option value="franchexpress">Franch Express</option>
         </select>
         <input
           value={tracking}

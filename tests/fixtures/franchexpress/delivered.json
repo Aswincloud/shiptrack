@@ -1,0 +1,63 @@
+{
+  "status": "success",
+  "data": {
+    "dl_status": "1",
+    "dl_status_txt": "Delivered",
+    "orgin": "TNMAA-MPZ",
+    "dest": "TNPDY",
+    "consignment": "MDox - 1 Nos",
+    "frm_addr": "Sender Name <br>",
+    "to_addr": "Recipient Name <br><br>600001",
+    "ud_for": "",
+    "bk_dtm": "30-11-2026 10:21 PM",
+    "delv_dtm": "02-12-2026 01:15 PM",
+    "pod_image": "https://example.invalid/pod.jpg",
+    "tracking": [
+      {
+        "trans_dtm": "2026-12-02 13:15:40",
+        "trans_for": "Delivered",
+        "awb_colors": "success",
+        "awb_icons": "fa-check",
+        "from": "Pondicherry hub, TN",
+        "to": "",
+        "staff_area": "Delivery Staff"
+      },
+      {
+        "trans_dtm": "2026-12-02 09:40:11",
+        "trans_for": "Out for Delivery",
+        "awb_colors": "info",
+        "awb_icons": "fa-motorcycle",
+        "from": "Pondicherry hub, TN",
+        "to": "",
+        "staff_area": "Delivery Staff"
+      },
+      {
+        "trans_dtm": "2026-12-01 10:06:23",
+        "trans_for": "Received at Hub",
+        "awb_colors": "warning",
+        "awb_icons": "fa-sign-in",
+        "from": "Pondicherry hub, TN",
+        "to": "",
+        "staff_area": ""
+      },
+      {
+        "trans_dtm": "2026-11-30 23:14:36",
+        "trans_for": "Processed & Forwarded to Hub",
+        "awb_colors": "info",
+        "awb_icons": "fa-truck",
+        "from": "Chennai  hub, TN",
+        "to": " &nbsp; -to- &nbsp; Pondicherry hub, TN",
+        "staff_area": ""
+      },
+      {
+        "trans_dtm": "2026-11-30 22:21:33",
+        "trans_for": "Consignment Booked",
+        "awb_colors": "primary",
+        "awb_icons": "fa-pencil-square-o",
+        "from": "MEPZ, TN",
+        "to": "",
+        "staff_area": ""
+      }
+    ]
+  }
+}

@@ -13,6 +13,7 @@ Currently supports:
 - **Delhivery** (India)
 - **ST Courier** (India)
 - **The Professional Couriers** (India)
+- **Franch Express** (India)
 - **Amazon Shipping** (India)
 - **Ekart** (India — Flipkart's courier)
 - **Shiprocket** (couriers shipped via Shiprocket)
@@ -110,6 +111,23 @@ absence of the "Status of AWB No." heading — the page still returns HTTP 200.
 
 AWBs are numeric and capped at 11 digits by their form. ST Courier exposes no
 expected-delivery date, so `estimatedDelivery` is always unset.
+
+### Franch Express
+
+No credentials required. The tracking page on franchexpress.com posts JSON to a
+PHP proxy, and the carrier calls it the same way:
+
+```
+POST https://franchexpress.com/proxy.php
+{"awb":"<AWB>","captcha":""}
+```
+
+The `captcha` field is a hidden input that the page never fills in. The reply
+holds a summary status and the scans, newest first. An unknown or malformed AWB
+answers HTTP 200 with `{"status":"error","data":[]}`, which the carrier reports
+as `not_found`. The reply also includes the sender's and recipient's names and
+addresses. Any visitor can look up any AWB, so these are never copied into the
+result. There is no expected-delivery date.
 
 ### The Professional Couriers (TPC)
 
