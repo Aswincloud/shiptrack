@@ -1,5 +1,5 @@
 import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult } from "./types";
-import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt } from "./normalize";
+import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, hasStringFields } from "./normalize";
 import { validTrackingNumber } from "./validate";
 
 // Franch Express (franchexpress.com) publishes no developer API. Their tracking
@@ -177,7 +177,10 @@ export const franchexpress: Carrier = {
     const scans: unknown[] = Array.isArray(data.tracking) ? data.tracking : [];
     // A null or scalar entry means the shape changed; report it like any other
     // malformed reply rather than crashing into a generic 500.
-    if (!scans.every((s) => typeof s === "object" && s !== null && !Array.isArray(s))) {
+    if (
+      !hasStringFields(data, ["dl_status_txt"]) ||
+      !scans.every((s) => hasStringFields(s, ["trans_dtm", "trans_for", "from", "to"]))
+    ) {
       throw new CarrierError("Unexpected Franch Express response.", "upstream_error", 502);
     }
     const events = parseFranchScans(scans as Scan[]);

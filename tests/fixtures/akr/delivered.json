@@ -1,0 +1,60 @@
+{
+  "status": "success",
+  "data": {
+    "lrType": "TOPAY",
+    "bookingStation": "Chennai Thousand Lights",
+    "destination": "Pondy Villiyanur",
+    "bookedOn": "Wed 02/12/2026 · 11:25 AM",
+    "deliveryDay": "Fri 04/12/2026",
+    "articles": 1,
+    "chargedWeight": 30,
+    "currentStatus": "Delivered at Pondy Villiyanur",
+    "currentCity": "Pondy Villiyanur",
+    "status": "delivered",
+    "statusLabel": "Delivered at Pondy Villiyanur",
+    "step": 4,
+    "progress": 100,
+    "timeline": [
+      {
+        "ico": "check",
+        "title": "Delivered at Pondy Villiyanur",
+        "loc": "Pondy Villiyanur",
+        "time": "Fri 04/12/2026 · 12:40 PM",
+        "cls": "active",
+        "live": true
+      },
+      {
+        "ico": "hub",
+        "title": "Arrived at Pondy Villiyanur",
+        "loc": "Pondy Villiyanur",
+        "time": "Fri 04/12/2026 · 08:05 AM",
+        "cls": "done",
+        "live": false
+      },
+      {
+        "ico": "truck",
+        "title": "Dispatched from Chennai Thousand Lights to Pondy Villiyanur",
+        "loc": "Chennai Thousand Lights",
+        "time": "Wed 02/12/2026 · 09:10 PM",
+        "cls": "done",
+        "live": false
+      },
+      {
+        "ico": "hub",
+        "title": "Present at Chennai Thousand Lights",
+        "loc": "Chennai Thousand Lights",
+        "time": "Wed 02/12/2026 · 11:25 AM",
+        "cls": "done",
+        "live": false
+      },
+      {
+        "ico": "box",
+        "title": "Booked at Origin Station",
+        "loc": "Chennai Thousand Lights",
+        "time": "Wed 02/12/2026 · 11:25 AM",
+        "cls": "done",
+        "live": false
+      }
+    ]
+  }
+}
