@@ -60,6 +60,11 @@ describe("franchexpress parser", () => {
     await expect(franchexpress.track("22638510764")).rejects.toMatchObject({ code: "upstream_error" });
   });
 
+  it("treats a null scan entry as an upstream error, not a crash", async () => {
+    stubFetch([{ body: JSON.stringify({ status: "success", data: { dl_status_txt: "In Transit", tracking: [null] } }) }]);
+    await expect(franchexpress.track("22638510764")).rejects.toMatchObject({ code: "upstream_error" });
+  });
+
   it("rejects free text before any fetch", async () => {
     const spy = stubFetch([{ body: "{}" }]);
     await expect(franchexpress.track("click evil.com")).rejects.toMatchObject({ code: "invalid_input" });

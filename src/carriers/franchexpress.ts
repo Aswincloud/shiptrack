@@ -174,7 +174,13 @@ export const franchexpress: Carrier = {
       throw new CarrierError("Tracking number not found", "not_found", 404);
     }
     const data = (body.data && !Array.isArray(body.data) ? body.data : {}) as FeedData;
-    const events = parseFranchScans(Array.isArray(data.tracking) ? data.tracking : []);
+    const scans: unknown[] = Array.isArray(data.tracking) ? data.tracking : [];
+    // A null or scalar entry means the shape changed; report it like any other
+    // malformed reply rather than crashing into a generic 500.
+    if (!scans.every((s) => typeof s === "object" && s !== null && !Array.isArray(s))) {
+      throw new CarrierError("Unexpected Franch Express response.", "upstream_error", 502);
+    }
+    const events = parseFranchScans(scans as Scan[]);
     const summary = stripTags(data.dl_status_txt ?? "") || undefined;
     if (events.length === 0 && !summary) {
       throw new CarrierError("Tracking number not found", "not_found", 404);
