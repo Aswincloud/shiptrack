@@ -27,6 +27,7 @@ const CARRIER_LABELS: Record<string, string> = {
   ekart: "Ekart (Flipkart)",
   franchexpress: "Franch Express",
   akr: "AKR Express",
+  shreemaruti: "Shree Maruti Courier",
 };
 function labelForCarrier(id: string): string {
   return CARRIER_LABELS[id] ?? id;
@@ -311,6 +312,7 @@ export default function Home() {
           <option value="ekart">Ekart (Flipkart)</option>
           <option value="franchexpress">Franch Express</option>
           <option value="akr">AKR Express</option>
+          <option value="shreemaruti">Shree Maruti Courier</option>
         </select>
         <input
           value={tracking}

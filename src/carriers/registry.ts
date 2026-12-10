@@ -6,6 +6,7 @@ import { delhivery } from "./delhivery";
 import { ekart } from "./ekart";
 import { franchexpress } from "./franchexpress";
 import { akr } from "./akr";
+import { shreemaruti } from "./shreemaruti";
 import { stcourier } from "./stcourier";
 import { tpc } from "./tpc";
 
@@ -19,6 +20,7 @@ export const carriers: Record<string, Carrier> = {
   [ekart.id]: ekart,
   [franchexpress.id]: franchexpress,
   [akr.id]: akr,
+  [shreemaruti.id]: shreemaruti,
 };
 
 export function getCarrier(id: string): Carrier | undefined {

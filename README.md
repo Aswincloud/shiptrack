@@ -15,6 +15,7 @@ Currently supports:
 - **The Professional Couriers** (India)
 - **Franch Express** (India)
 - **AKR Express** (India — LR numbers)
+- **Shree Maruti Courier** (India)
 - **Amazon Shipping** (India)
 - **Ekart** (India — Flipkart's courier)
 - **Shiprocket** (couriers shipped via Shiprocket)
@@ -146,6 +147,27 @@ the booking station, destination, a summary status (`delivered` once
 delivered) and a newest-first timeline. An unknown LR answers HTTP 404, which
 the carrier reports as `not_found`. The reply holds no sender or recipient
 details. There is no expected-delivery date.
+
+### Shree Maruti Courier
+
+No credentials required. shreemaruti.com's tracking page embeds a React app
+(tracking.shreemaruti.com) that reads a public JSON API on their logistics
+platform:
+
+```
+GET https://apis-hubops.innofulfill.com/tracking/v2/<AWB>
+```
+
+The app includes a reCAPTCHA component, but its site key is empty, so no
+token is needed. AWBs are 14 digits. An unknown AWB answers HTTP 200 with
+`[]`, which the carrier reports as `not_found`. Scan times are epoch
+milliseconds, and each scan has a `category` (`IN_TRANSIT`,
+`OUT_FOR_DELIVERY`, `DELIVERED`, …) that drives the status.
+
+The reply includes sender and receiver names and mobile numbers, the delivery
+agent's contact details, and proof-of-delivery photo links. Any visitor can
+look up any AWB, so none of these are copied into the result. A booking scan
+whose location is the sender's street address shows the origin city instead.
 
 ### The Professional Couriers (TPC)
 
