@@ -42,6 +42,16 @@ describe("shree maruti parser", () => {
     expect(r.events.map((e) => e.status)).toEqual(["pending", "pending"]);
   });
 
+  it("reads uncategorised text: ready is pending, a confirmed pickup is picked up", async () => {
+    const scan = (status: string, subcategory: string, ms: number) => ({ status, event: "", location: "MUMBAI", statusTimestamp: ms, category: "", subcategory });
+    stubFetch([{ body: JSON.stringify({ statuses: [
+      scan("picked_up", "Shipment picked up, pickup confirmed", 1796920000000),
+      scan("ready", "Ready to be picked up", 1796910000000),
+    ] }) }]);
+    const r = await shreemaruti.track("26000000000003");
+    expect(r.events.map((e) => e.status)).toEqual(["pending", "picked_up"]);
+  });
+
   it("shows epoch-ms scan times in IST", async () => {
     stubFetch([{ body: fixture("shreemaruti", "delivered.json") }]);
     const r = await shreemaruti.track("26000000000001");

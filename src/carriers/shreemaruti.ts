@@ -77,8 +77,11 @@ function mapStatus(category: string, text: string): ShipmentStatus {
   if (t.includes("out for delivery") || t.includes("out_for_delivery")) return "out_for_delivery";
   if (/undelivered|not delivered|cancel|lost|damage/.test(t)) return "exception";
   if (/in.?transit|inscan|outscan|hub|depart|arriv|dispatch/.test(t)) return "in_transit";
-  if (/ready|confirm|creat|book/.test(t)) return "pending";
+  // "Ready to be picked up" first, then a completed pickup ("picked up,
+  // pickup confirmed"), then booking words.
+  if (/ready/.test(t)) return "pending";
   if (/pick/.test(t)) return "picked_up";
+  if (/confirm|creat|book/.test(t)) return "pending";
   return "unknown";
 }
 
