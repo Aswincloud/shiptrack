@@ -65,8 +65,10 @@ function mapStatus(category: string, text: string): ShipmentStatus {
     return "exception";
   }
   if (c === "IN_TRANSIT") return "in_transit";
-  if (c === "PICKED_UP" || c === "READY_FOR_DISPATCH") return "picked_up";
-  if (c === "ORDER_CONFIRMED" || c === "CREATED") return "pending";
+  if (c === "PICKED_UP") return "picked_up";
+  // "Order is ready to be dispatched" is logged at booking, before any
+  // pickup: Shree Maruti's own tracker still reads "ready to be picked up".
+  if (c === "ORDER_CONFIRMED" || c === "CREATED" || c === "READY_FOR_DISPATCH") return "pending";
 
   const t = text.toLowerCase();
   if (isFailedAttempt(t)) return "exception";
@@ -75,8 +77,8 @@ function mapStatus(category: string, text: string): ShipmentStatus {
   if (t.includes("out for delivery") || t.includes("out_for_delivery")) return "out_for_delivery";
   if (/undelivered|not delivered|cancel|lost|damage/.test(t)) return "exception";
   if (/in.?transit|inscan|outscan|hub|depart|arriv|dispatch/.test(t)) return "in_transit";
-  if (/pick|ready/.test(t)) return "picked_up";
-  if (/confirm|creat|book/.test(t)) return "pending";
+  if (/ready|confirm|creat|book/.test(t)) return "pending";
+  if (/pick/.test(t)) return "picked_up";
   return "unknown";
 }
 
