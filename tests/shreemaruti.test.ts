@@ -25,6 +25,33 @@ describe("shree maruti parser", () => {
     expect(String(spy.mock.calls[0][0])).toBe("https://apis-hubops.innofulfill.com/tracking/v2/26000000000001");
   });
 
+  it("reads a just-booked parcel as pending, not picked up", async () => {
+    // Real shape of a fresh booking: confirmed + ready for dispatch, same moment.
+    const scan = (status: string, category: string, subcategory: string) => ({
+      status, event: "", location: "MUMBAI", statusTimestamp: 1796910540000, category, subcategory,
+    });
+    stubFetch([{ body: JSON.stringify({
+      orderInformation: { sourceLocation: { city: "MUMBAI" }, destinationLocation: { city: "PUDUCHERRY" } },
+      statuses: [
+        scan("READY_FOR_DISPATCH", "READY_FOR_DISPATCH", "Order is ready to be dispatched"),
+        scan("order_confirmed", "ORDER_CONFIRMED", "Order Has been Confirmed"),
+      ],
+    }) }]);
+    const r = await shreemaruti.track("26000000000002");
+    expect(r.status).toBe("pending");
+    expect(r.events.map((e) => e.status)).toEqual(["pending", "pending"]);
+  });
+
+  it("reads uncategorised text: ready is pending, a confirmed pickup is picked up", async () => {
+    const scan = (status: string, subcategory: string, ms: number) => ({ status, event: "", location: "MUMBAI", statusTimestamp: ms, category: "", subcategory });
+    stubFetch([{ body: JSON.stringify({ statuses: [
+      scan("picked_up", "Shipment picked up, pickup confirmed", 1796920000000),
+      scan("ready", "Ready to be picked up", 1796910000000),
+    ] }) }]);
+    const r = await shreemaruti.track("26000000000003");
+    expect(r.events.map((e) => e.status)).toEqual(["pending", "picked_up"]);
+  });
+
   it("shows epoch-ms scan times in IST", async () => {
     stubFetch([{ body: fixture("shreemaruti", "delivered.json") }]);
     const r = await shreemaruti.track("26000000000001");
