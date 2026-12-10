@@ -1,0 +1,281 @@
+{
+  "orderInformation": {
+    "trackingId": "26000000000001",
+    "trackingIds": [],
+    "orderId": "ORDER-REDACTED",
+    "partnerTracking": [],
+    "sourceLocation": {
+      "city": "VADODARA",
+      "state": "GUJARAT",
+      "pincode": "000000",
+      "landmark": "landmark"
+    },
+    "destinationLocation": {
+      "city": "BENGALURU",
+      "state": "KARNATAKA",
+      "pincode": "000000",
+      "landmark": "landmark"
+    },
+    "senderDetails": {
+      "sender_mobile": "9000000001",
+      "sender_name": "Sender Name"
+    },
+    "receiverDetails": {
+      "receiver_mobile": "9000000002",
+      "receiver_name": "Receiver Name"
+    },
+    "childTrackingIds": [],
+    "parentTrackingId": "",
+    "type": "COURIER",
+    "movement_type": "forward",
+    "pod_links": [
+      "https://example.invalid/pod.jpg"
+    ],
+    "clientId": "client",
+    "partnerCode": "",
+    "partnerId": "partner",
+    "tenantId": "tenant",
+    "createdAt": "2026-07-04T11:28:21.565Z",
+    "updatedAt": "2026-07-08T09:05:48.502Z",
+    "__v": 0,
+    "currentShipmentPhase": "terminal_status_reached",
+    "currentShipmentPhaseUpdatedAt": "2026-07-08T09:05:47.243Z"
+  },
+  "statuses": [
+    {
+      "trackingId": "26000000000001",
+      "status": "delivered",
+      "location": "BENGALURU-MUTHANALLUR",
+      "dpDetails": {
+        "daId": "da",
+        "daName": "Agent Name",
+        "daMobile": "9000000003"
+      },
+      "deliveryPartnerName": "drs",
+      "statusTimestamp": 1783501547000,
+      "event": "WEEKLY DELIVERY",
+      "cAwbNumber": "26000000000001",
+      "movement_type": "forward",
+      "createdAt": "2026-07-08T09:05:47.189Z",
+      "updatedAt": "2026-07-08T09:05:47.189Z",
+      "category": "DELIVERED",
+      "subcategory": "Order has been delivered"
+    },
+    {
+      "trackingId": "26000000000001",
+      "status": "out_for_delivery",
+      "location": "BENGALURU-MUTHANALLUR",
+      "dpDetails": {
+        "daId": "da",
+        "daName": "Agent Name",
+        "daMobile": "9000000003"
+      },
+      "cpDetails": {
+        "cpId": 5626,
+        "cpName": "BENGALURU-MUTHANALLUR",
+        "cpMobile": "9035014920",
+        "cpEmail": "bengaluru-muthanallur@shreemaruticourier.com",
+        "cpCity": "BENGALURU",
+        "cpAddress": "NO.13, FIRST FLOOR, SITE NO. 281, PEARL CITY LAYOUT, DOMMASANDRA-CHANDAPURA MAIN ROAD, MUTHANALLUR",
+        "cpState": "KARNATAKA",
+        "cpPincode": "560099"
+      },
+      "deliveryPartnerName": "drs",
+      "statusTimestamp": 1783483481000,
+      "event": "WEEKLY DELIVERY",
+      "cAwbNumber": "26000000000001",
+      "movement_type": "forward",
+      "createdAt": "2026-07-08T04:04:41.948Z",
+      "updatedAt": "2026-07-08T04:04:41.948Z",
+      "category": "OUT_FOR_DELIVERY",
+      "subcategory": "Shipment is out for delivery"
+    },
+    {
+      "trackingId": "26000000000001",
+      "status": "inscanned_at_cp",
+      "location": "BENGALURU-MUTHANALLUR",
+      "cpDetails": {
+        "cpId": "5626",
+        "cpName": "BENGALURU-MUTHANALLUR",
+        "cpMobile": "8971494814",
+        "cpEmail": "bengaluru-muthanallur@shreemaruticourier.com",
+        "cpCity": "BENGALURU",
+        "cpAddress": "NO.13, FIRST FLOOR, SITE NO. 281, PEARL CITY LAYOUT, DOMMASANDRA-CHANDAPURA MAIN ROAD, MUTHANALLUR",
+        "cpState": "KARNATAKA",
+        "cpPincode": "560099"
+      },
+      "deliveryPartnerName": "dispatch",
+      "statusTimestamp": 1783344605000,
+      "event": "inscanned_at_cp",
+      "cAwbNumber": "26000000000001",
+      "movement_type": "forward",
+      "createdAt": "2026-07-06T13:30:05.150Z",
+      "updatedAt": "2026-07-06T13:30:05.150Z",
+      "category": "IN_TRANSIT",
+      "subcategory": "Shipment being processed at the InTransit Hub BENGALURU-MUTHANALLUR ",
+      "dpDetails": {
+        "daId": "da",
+        "daName": "Agent Name",
+        "daMobile": "9000000003"
+      }
+    },
+    {
+      "trackingId": "26000000000001",
+      "status": "outscan_to_cp",
+      "location": "BENGALURU HSR HUB",
+      "deliveryPartnerName": "hubops",
+      "statusTimestamp": 1783317743000,
+      "event": "outscan_to_cp",
+      "cAwbNumber": "26000000000001",
+      "smileAwbNumber": "",
+      "movement_type": "forward",
+      "createdAt": "2026-07-06T06:02:23.621Z",
+      "updatedAt": "2026-07-06T06:02:23.621Z",
+      "category": "IN_TRANSIT",
+      "subcategory": "Shipment being processed at the InTransit Hub BENGALURU HSR HUB ",
+      "dpDetails": {
+        "daId": "da",
+        "daName": "Agent Name",
+        "daMobile": "9000000003"
+      }
+    },
+    {
+      "trackingId": "26000000000001",
+      "status": "outscan_at_hub",
+      "location": "BENGALURU HSR HUB",
+      "deliveryPartnerName": "hubops",
+      "statusTimestamp": 1783317743000,
+      "event": "outscan",
+      "cAwbNumber": "26000000000001",
+      "smileAwbNumber": "",
+      "movement_type": "forward",
+      "createdAt": "2026-07-06T06:02:23.653Z",
+      "updatedAt": "2026-07-06T06:02:23.653Z",
+      "category": "IN_TRANSIT",
+      "subcategory": "Shipment departed from the InTransit Hub BENGALURU HSR HUB ",
+      "dpDetails": {
+        "daId": "da",
+        "daName": "Agent Name",
+        "daMobile": "9000000003"
+      }
+    },
+    {
+      "trackingId": "26000000000001",
+      "status": "inscan_at_hub",
+      "location": "BENGALURU HSR HUB",
+      "deliveryPartnerName": "hubops",
+      "statusTimestamp": 1783313990000,
+      "event": "hub-in-scanned",
+      "cAwbNumber": "26000000000001",
+      "smileAwbNumber": "",
+      "movement_type": "forward",
+      "createdAt": "2026-07-06T04:59:50.767Z",
+      "updatedAt": "2026-07-06T04:59:50.767Z",
+      "category": "IN_TRANSIT",
+      "subcategory": "Shipment being processed at the InTransit Hub BENGALURU HSR HUB ",
+      "dpDetails": {
+        "daId": "da",
+        "daName": "Agent Name",
+        "daMobile": "9000000003"
+      }
+    },
+    {
+      "trackingId": "26000000000001",
+      "status": "inscan_at_hub",
+      "location": "BENGALURU HSR HUB",
+      "deliveryPartnerName": "hubops",
+      "statusTimestamp": 1783313056000,
+      "event": "inscanned_at_transit",
+      "cAwbNumber": "26000000000001",
+      "smileAwbNumber": "",
+      "movement_type": "forward",
+      "createdAt": "2026-07-06T04:44:16.658Z",
+      "updatedAt": "2026-07-06T04:44:16.658Z",
+      "category": "IN_TRANSIT",
+      "subcategory": "Shipment being processed at the InTransit Hub BENGALURU HSR HUB ",
+      "dpDetails": {
+        "daId": "da",
+        "daName": "Agent Name",
+        "daMobile": "9000000003"
+      }
+    },
+    {
+      "trackingId": "26000000000001",
+      "status": "outscan_at_hub",
+      "location": "BENGALURU AEROSPACE PARK HUB",
+      "deliveryPartnerName": "hubops",
+      "statusTimestamp": 1783297110000,
+      "event": "outscan",
+      "cAwbNumber": "26000000000001",
+      "smileAwbNumber": "",
+      "movement_type": "forward",
+      "createdAt": "2026-07-06T00:18:35.189Z",
+      "updatedAt": "2026-07-06T00:18:35.189Z",
+      "category": "IN_TRANSIT",
+      "subcategory": "Shipment departed from the InTransit Hub BENGALURU AEROSPACE PARK HUB ",
+      "dpDetails": {
+        "daId": "da",
+        "daName": "Agent Name",
+        "daMobile": "9000000003"
+      }
+    },
+    {
+      "trackingId": "26000000000001",
+      "status": "inscan_at_hub",
+      "location": "BENGALURU AEROSPACE PARK HUB",
+      "deliveryPartnerName": "hubops",
+      "statusTimestamp": 1783244307000,
+      "event": "inscanned_at_transit",
+      "cAwbNumber": "26000000000001",
+      "smileAwbNumber": "",
+      "movement_type": "forward",
+      "createdAt": "2026-07-05T09:38:27.647Z",
+      "updatedAt": "2026-07-05T09:38:27.647Z",
+      "category": "IN_TRANSIT",
+      "subcategory": "Shipment being processed at the InTransit Hub BENGALURU AEROSPACE PARK HUB ",
+      "dpDetails": {
+        "daId": "da",
+        "daName": "Agent Name",
+        "daMobile": "9000000003"
+      }
+    },
+    {
+      "trackingId": "26000000000001",
+      "status": "READY_FOR_DISPATCH",
+      "location": "G-1, Sample Complex, Alkapuri, 390007, BARODA, GUJARAT, India",
+      "deliveryPartnerName": "innofulfill",
+      "statusTimestamp": 1783164501000,
+      "event": "ready_for_dispatch",
+      "movement_type": "forward",
+      "createdAt": "2026-07-04T11:28:21.646Z",
+      "updatedAt": "2026-07-04T11:28:21.646Z",
+      "category": "READY_FOR_DISPATCH",
+      "subcategory": "Order is ready to be dispatched",
+      "cAwbNumber": "26000000000001",
+      "dpDetails": {
+        "daId": "da",
+        "daName": "Agent Name",
+        "daMobile": "9000000003"
+      }
+    },
+    {
+      "trackingId": "26000000000001",
+      "status": "order_confirmed",
+      "location": "VADODARA",
+      "deliveryPartnerName": "sevasetu",
+      "statusTimestamp": 1783164501000,
+      "event": "",
+      "movement_type": "forward",
+      "createdAt": "2026-07-04T11:28:21.584Z",
+      "updatedAt": "2026-07-04T11:28:21.584Z",
+      "category": "ORDER_CONFIRMED",
+      "subcategory": "Order Has been Confirmed",
+      "cAwbNumber": "26000000000001",
+      "dpDetails": {
+        "daId": "da",
+        "daName": "Agent Name",
+        "daMobile": "9000000003"
+      }
+    }
+  ]
+}

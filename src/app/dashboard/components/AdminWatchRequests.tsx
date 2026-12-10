@@ -18,6 +18,7 @@ const CARRIER_LABELS: Record<string, string> = {
   ekart: "Ekart (Flipkart)",
   franchexpress: "Franch Express",
   akr: "AKR Express",
+  shreemaruti: "Shree Maruti Courier",
 };
 
 // How a watch request is doing, in the operator's terms rather than the

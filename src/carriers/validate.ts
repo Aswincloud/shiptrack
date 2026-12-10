@@ -11,6 +11,8 @@ const FORMATS: Record<string, { pattern: RegExp; upper?: boolean }> = {
   delhivery: { pattern: /^[0-9]{8,20}$/ },
   ekart: { pattern: /^[A-Z]{2,6}[0-9]{6,14}$/, upper: true },
   franchexpress: { pattern: /^[A-Za-z0-9]{6,20}$/ },
+  // 14 digits in every AWB seen so far; a little slack either side.
+  shreemaruti: { pattern: /^[0-9]{12,16}$/ },
   shiprocket: { pattern: /^[A-Za-z0-9-]{6,30}$/ },
   stcourier: { pattern: /^[0-9]{6,11}$/ },
   tpc: { pattern: /^[A-Z0-9]{6,20}$/, upper: true },

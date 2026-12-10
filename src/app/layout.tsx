@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     template: "%s · ShipTrack",
   },
   description:
-    "Track Blue Dart, Delhivery, Amazon Shipping, ST Courier, TPC, Franch Express, AKR Express and Shiprocket shipments for free. Paste a tracking or AWB number to see live status and scan history, or sign up for instant email alerts when your parcel moves. Open source, no ads, no signup required to track.",
+    "Track Blue Dart, Delhivery, Amazon Shipping, ST Courier, TPC, Franch Express, AKR Express, Shree Maruti and Shiprocket shipments for free. Paste a tracking or AWB number to see live status and scan history, or sign up for instant email alerts when your parcel moves. Open source, no ads, no signup required to track.",
   keywords: [
     "courier tracking India",
     "AWB tracking India",
@@ -44,6 +44,7 @@ export const metadata: Metadata = {
     "Franch Express tracking",
     "AKR Express tracking",
     "AKR LR tracking",
+    "Shree Maruti Courier tracking",
     "Shiprocket tracking",
     "courier email alerts",
     "open source courier tracker",

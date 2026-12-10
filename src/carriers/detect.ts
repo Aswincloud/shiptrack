@@ -23,6 +23,8 @@ const CANDIDATES: { id: string; pattern: RegExp }[] = [
   // so any AWB resolves (the account API only adds detail for our own parcels).
   { id: "delhivery", pattern: /^[0-9]{11,14}$/ },
   { id: "bluedart", pattern: /^[0-9]{6,20}$/ },
+  // Shree Maruti AWBs are 14 digits (e.g. "26002100116336").
+  { id: "shreemaruti", pattern: /^[0-9]{14}$/ },
   { id: "stcourier", pattern: /^[0-9]{6,11}$/ },
   // Franch Express AWBs seen so far are 11 digits (e.g. "22638510764").
   { id: "franchexpress", pattern: /^[0-9]{10,12}$/ },
