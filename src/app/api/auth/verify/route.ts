@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getEnv } from "@/lib/env";
 import { verifyOtp } from "@aswincloud/auth/d1";
 import { createSessionCookie } from "@/lib/auth";
+import { adoptGuestWatchesForUser } from "@/lib/db";
 import { LIMITS, RATE_LIMITED, clientIp, recordEvent, take, underLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +42,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: r.error }, { status });
   }
 
+  // The code proves the address: alerts requested with it while signed out
+  // join the new account.
+  await adoptGuestWatchesForUser(env.DB, r.userId);
   const cookie = await createSessionCookie(env.TOKEN_SECRET, r.userId, env.DB);
   return NextResponse.json(
     { userId: r.userId, email: r.email },

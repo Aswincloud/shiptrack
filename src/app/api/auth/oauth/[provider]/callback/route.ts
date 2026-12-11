@@ -10,6 +10,7 @@ import {
 } from "@/lib/authpkg";
 import { createSessionCookie } from "@/lib/auth";
 import { findOrCreateOAuthUser, type OAuthIdentity } from "@/lib/oauth-link";
+import { adoptGuestWatchesForUser } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,9 @@ async function loginWithIdentity(
 ): Promise<NextResponse> {
   const r = await findOrCreateOAuthUser(env.DB, id, (email) => emailAllowedForSite(env, email));
   if (!r.ok) return errorRedirect(env, r.error, clearCookies);
+  // Only acts when the account's address is verified (unverified Microsoft
+  // logins get a placeholder address that no guest request can match).
+  await adoptGuestWatchesForUser(env.DB, r.userId);
   const sessionCookie = await createSessionCookie(env.TOKEN_SECRET, r.userId, env.DB);
   const redirect = `${env.APP_URL.replace(/\/$/, "")}/dashboard`;
   const res = NextResponse.redirect(redirect, { status: 303 });
