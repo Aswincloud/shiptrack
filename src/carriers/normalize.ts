@@ -62,6 +62,48 @@ const FAILED_ATTEMPT = [
   "misrout",
 ];
 
+// Pickup booked or on its way, but the parcel not yet collected: "Pickup
+// Employee Is Out To P/U Shipment" (Blue Dart), "Out For Pickup" / "Pickup
+// Scheduled" (Shiprocket, Delhivery), "PickupScheduled" (Amazon codes). Every
+// carrier's mapper used to send anything containing "pickup" to picked_up, so
+// a watcher was told their parcel had been collected while the agent was
+// still on the way. Callers check this first and report "pending".
+//
+// Compared on letters only, so spacing, case and camelCase codes don't matter.
+// "P/U" is matched as a whole word on the raw text: squashed, "out to pu"
+// would also match "Out To Pune Hub". "Ready for pickup" is deliberately left
+// out: at the destination it means waiting for the consignee to collect.
+const AWAITING_PICKUP = [
+  "outforpickup",
+  "outtopickup",
+  "pickupscheduled",
+  "pickuprescheduled",
+  "pickupgenerated",
+  "pickupregistered",
+  "pickuprequest",
+  "pickuppending",
+  "pendingpickup",
+  "pendingforpickup",
+  "pickupawaited",
+  "awaitingpickup",
+  "pickupassigned",
+  "pickupemployeeisout",
+  "pickupfailed",
+  "pickupnotdone",
+  "pickupcancel",
+  "pickupexception",
+  "pickupattempt",
+  "notpickedup",
+  "readytobepicked",
+];
+
+export function isAwaitingPickup(text: string): boolean {
+  const t = text.toLowerCase();
+  if (/\bout (?:to|for) p\/u\b/.test(t)) return true;
+  const squashed = t.replace(/[^a-z]/g, "");
+  return AWAITING_PICKUP.some((p) => squashed.includes(p));
+}
+
 export function isFailedAttempt(text: string): boolean {
   const t = text.toLowerCase().trim();
   if (t.includes("rto") || t.includes("return")) return false;

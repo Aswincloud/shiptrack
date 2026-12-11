@@ -1,5 +1,5 @@
 import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult, TrackOptions } from "./types";
-import { carryForwardStatus, overallStatus, isFailedAttempt } from "./normalize";
+import { carryForwardStatus, overallStatus, isFailedAttempt, isAwaitingPickup } from "./normalize";
 import { validTrackingNumber } from "./validate";
 
 // The Professional Couriers (tpcindia.com) publishes no developer API. Their
@@ -66,6 +66,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 function mapStatus(text: string): ShipmentStatus {
   const t = text.toLowerCase();
+  if (isAwaitingPickup(t)) return "pending";
   if (isFailedAttempt(t)) return "exception";
   if (t.includes("delivered") && !t.includes("undelivered") && !t.includes("not delivered")) return "delivered";
   if (t.includes("out for delivery") || t.includes("out for del")) return "out_for_delivery";

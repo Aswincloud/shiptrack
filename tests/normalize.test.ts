@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { carryForwardStatus, overallStatus, decodeEntities, stripTags, isFailedAttempt } from "@/carriers/normalize";
+import { carryForwardStatus, overallStatus, decodeEntities, stripTags, isFailedAttempt, isAwaitingPickup } from "@/carriers/normalize";
 import type { TrackingEvent } from "@/carriers/types";
 
 const ev = (status: TrackingEvent["status"], description = ""): TrackingEvent => ({
@@ -92,5 +92,41 @@ describe("isFailedAttempt", () => {
     "UDAIPUR HUB inscan",
   ])("does not flag %s", (text) => {
     expect(isFailedAttempt(text)).toBe(false);
+  });
+});
+
+describe("isAwaitingPickup", () => {
+  it("recognises pickup booked or under way, in each carrier's wording", () => {
+    for (const t of [
+      "Pickup Employee Is Out To P/U Shipment", // Blue Dart
+      "OUT FOR PICKUP",
+      "Out for P/U",
+      "Pickup Scheduled",
+      "PICKUP RESCHEDULED",
+      "Pickup Generated",
+      "Pickup request received",
+      "Pending Pickup",
+      "Pickup failed - seller not available",
+      "PickupScheduled", // Amazon event code
+      "Not picked up",
+      "Order is ready to be picked up",
+    ]) {
+      expect(isAwaitingPickup(t), t).toBe(true);
+    }
+  });
+
+  it("leaves completed pickups and unrelated scans alone", () => {
+    for (const t of [
+      "Shipment Picked Up",
+      "PICKED UP",
+      "PickupDone",
+      "Pickup completed",
+      "Shipment Out To Pune Hub", // "out to pu…" must not match P/U
+      "Out for Delivery",
+      "Ready for pickup at branch", // destination collection, not first mile
+      "In Transit",
+    ]) {
+      expect(isAwaitingPickup(t), t).toBe(false);
+    }
   });
 });
