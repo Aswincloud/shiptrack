@@ -27,6 +27,15 @@ describe("bluedart parser", () => {
     expect(ofd?.status).toBe("out_for_delivery");
   });
 
+  it("reads 'Pickup Employee Is Out To P/U Shipment' as pending, not picked up", async () => {
+    // Real scan (Dec 2026): the agent is on the way; nothing is collected yet.
+    stubFetch([{ body: fixture("bluedart", "out_for_pickup.html") }]);
+    const r = await bluedart.track("77612345679");
+    expect(r.events).toHaveLength(1);
+    expect(r.events[0].status).toBe("pending");
+    expect(r.status).toBe("pending");
+  });
+
   it("treats a page with no result panel as not_found", async () => {
     stubFetch([{ body: fixture("bluedart", "notfound.html") }]);
     await expect(bluedart.track("77600000000")).rejects.toMatchObject({ code: "not_found" });

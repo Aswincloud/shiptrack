@@ -6,7 +6,7 @@ import {
   TrackingResult,
   TrackOptions,
 } from "./types";
-import { carryForwardStatus, overallStatus, isFailedAttempt } from "./normalize";
+import { carryForwardStatus, overallStatus, isFailedAttempt, isAwaitingPickup } from "./normalize";
 import { validTrackingNumber } from "./validate";
 
 // Delhivery is tracked from two sources, best-first.
@@ -56,9 +56,12 @@ function mapStatus(statusType: string | undefined, status: string | undefined): 
   const code = (statusType ?? "").toUpperCase();
   if (code === "DL") return "delivered";
   if (code === "RT") return "returned";
+  // "PU" covers the whole pickup stage, including "Pickup scheduled" /
+  // "Out for pickup" before anything is collected; let the text decide those.
+  const t = (status ?? "").toLowerCase();
+  if (isAwaitingPickup(t)) return "pending";
   if (code === "PU") return "picked_up";
 
-  const t = (status ?? "").toLowerCase();
   if (isFailedAttempt(t)) return "exception";
   if (t.includes("rto") || t.includes("returned") || t.includes("return to")) return "returned";
   if (t.includes("delivered")) return "delivered";

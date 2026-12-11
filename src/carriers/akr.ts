@@ -1,5 +1,5 @@
 import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult } from "./types";
-import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, hasStringFields } from "./normalize";
+import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, hasStringFields, isAwaitingPickup } from "./normalize";
 import { validTrackingNumber, normaliseTrackingNumber } from "./validate";
 
 // AKR Express Parcel Service (akrexpress.com) publishes no developer API.
@@ -51,6 +51,7 @@ interface AkrData {
 
 function mapStatus(text: string): ShipmentStatus {
   const t = text.toLowerCase();
+  if (isAwaitingPickup(t)) return "pending";
   if (isFailedAttempt(t)) return "exception";
   if (t.includes("delivered") && !t.includes("undelivered") && !t.includes("not delivered")) return "delivered";
   if (t.includes("out for delivery") || t.includes("out for del")) return "out_for_delivery";

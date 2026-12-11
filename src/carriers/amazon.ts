@@ -1,5 +1,5 @@
 import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult } from "./types";
-import { carryForwardStatus, overallStatus } from "./normalize";
+import { carryForwardStatus, overallStatus, isAwaitingPickup } from "./normalize";
 import { validTrackingNumber } from "./validate";
 
 // Amazon Shipping (India) — track.amazon.in. No credentials. The public tracker
@@ -62,6 +62,7 @@ function mapTrackingStatus(code: string | undefined): ShipmentStatus | undefined
 
 function mapEventCode(code: string | undefined): ShipmentStatus {
   const t = (code ?? "").toLowerCase();
+  if (isAwaitingPickup(t)) return "pending";
   if (!t) return "unknown";
   if (t.includes("return")) return "returned";
   if (t.includes("undeliver") || t.includes("reject") || t.includes("attempt") || t.includes("hold")) {
