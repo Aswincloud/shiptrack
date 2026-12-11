@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getEnv } from "@/lib/env";
 import { confirmEmailChange } from "@aswincloud/auth/d1";
 import { verifyToken } from "@aswincloud/auth";
-import { getUserById } from "@/lib/db";
+import { adoptGuestWatchesForUser, getUserById } from "@/lib/db";
 import { sendEmail, emailChangedNoticeEmail } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +31,9 @@ export async function POST(req: NextRequest) {
     const status = r.error === "email_taken" ? 409 : 400;
     return NextResponse.json({ error: r.error }, { status });
   }
+
+  // The link proved the new address; adopt alerts requested with it.
+  if (before) await adoptGuestWatchesForUser(env.DB, before.id);
 
   if (before && before.email !== r.email && env.RESEND_API_KEY && env.RESEND_FROM) {
     await sendEmail(

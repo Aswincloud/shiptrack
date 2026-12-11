@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getEnv } from "@/lib/env";
-import { getUserByEmail } from "@/lib/db";
+import { adoptGuestWatchesForUser, getUserByEmail } from "@/lib/db";
 import { verifyPasswordOrDummy } from "@aswincloud/auth/d1";
 import { resendOtp } from "@aswincloud/auth/d1";
 import { createSessionCookieForUser } from "@/lib/auth";
@@ -65,6 +65,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ requiresVerification: true, email }, { status: 403 });
   }
 
+  // Picks up alerts requested with this (verified) address while signed out.
+  await adoptGuestWatchesForUser(env.DB, user.id);
   const cookie = await createSessionCookieForUser(env.TOKEN_SECRET, user);
   return NextResponse.json(
     { userId: user.id, email: user.email },

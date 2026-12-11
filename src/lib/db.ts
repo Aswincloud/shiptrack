@@ -298,6 +298,67 @@ export async function findOpenGuestWatch(
   return row ?? null;
 }
 
+// Move guest watches requested with this address into the account that owns
+// it, and switch them on. Called once the account has proven the address
+// (signup code, verified OAuth email, confirmed email change, or signing in to
+// an account whose address was verified earlier): that proof is the same thing
+// the guest confirmation link asks for, so a pending request needs no second
+// click. Without this, someone who asked for alerts while signed out and then
+// signed up kept a request stuck at "awaiting confirmation" and an empty
+// dashboard.
+//
+// Skips expired pending requests (their link is dead and the sweep retires
+// them), shipments the account already watches, and anything past the
+// account's open-watch cap (newest requests first). Guest WhatsApp watches
+// have email '' and never match. Returns the number adopted.
+export async function adoptGuestWatches(
+  db: D1Database,
+  userId: string,
+  email: string,
+  now: number = Math.floor(Date.now() / 1000),
+): Promise<number> {
+  const address = email.trim().toLowerCase();
+  if (!address) return 0;
+  const room = MAX_OPEN_WATCHES_PER_USER - (await countOpenWatchesForUser(db, userId));
+  if (room <= 0) return 0;
+  const res = await db
+    .prepare(
+      `UPDATE watches SET user_id = ?, status = 'active', confirmed_at = COALESCE(confirmed_at, ?)
+       WHERE id IN (
+         SELECT g.id FROM watches g
+         WHERE g.user_id IS NULL AND g.email != '' AND lower(g.email) = ?
+           AND (g.status = 'active' OR (g.status = 'pending' AND g.created_at >= ?))
+           AND NOT EXISTS (
+             SELECT 1 FROM watches o
+             WHERE o.user_id = ? AND o.status IN ('pending','active')
+               AND o.carrier = g.carrier AND o.tracking_number = g.tracking_number
+           )
+         ORDER BY g.created_at DESC
+         LIMIT ?
+       )`,
+    )
+    .bind(userId, now, address, now - CONFIRM_TTL_SECONDS, userId, room)
+    .run();
+  return res.meta?.changes ?? 0;
+}
+
+/**
+ * adoptGuestWatches for a user row, only when its address is verified. Never
+ * throws: a failure here must not block signing in.
+ */
+export async function adoptGuestWatchesForUser(db: D1Database, userId: string): Promise<number> {
+  try {
+    const user = await getUserById(db, userId);
+    if (!user || user.email_verified !== 1) return 0;
+    const n = await adoptGuestWatches(db, user.id, user.email);
+    if (n > 0) console.log(`adopted ${n} guest watch(es) into user ${user.id}`);
+    return n;
+  } catch (err) {
+    console.error("adopt guest watches failed", { error: err instanceof Error ? err.message : String(err) });
+    return 0;
+  }
+}
+
 // Retire guest requests whose confirmation link expired unclicked. Nobody can
 // activate them any more: this keeps the table from growing, gives the admin
 // "watch requests" view an outcome instead of an eternal "pending", and backs
