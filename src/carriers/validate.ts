@@ -18,6 +18,9 @@ const FORMATS: Record<string, { pattern: RegExp; upper?: boolean }> = {
   tpc: { pattern: /^[A-Z0-9]{6,20}$/, upper: true },
 };
 
+/** Every carrier with a known format, for auto-detect. */
+export const FORMAT_CARRIERS: readonly string[] = Object.keys(FORMATS);
+
 // Own keys only, so an inherited name like "constructor" is an unknown carrier.
 function formatFor(carrier: string): { pattern: RegExp; upper?: boolean } | undefined {
   const key = carrier.toLowerCase();

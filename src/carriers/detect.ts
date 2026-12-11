@@ -1,3 +1,5 @@
+import { FORMAT_CARRIERS, validTrackingNumber } from "./validate";
+
 // Guess which carriers could own a tracking number from its shape alone.
 //
 // Indian courier IDs overlap heavily — Blue Dart, Delhivery, Amazon Shipping
@@ -5,10 +7,11 @@
 // returns an ordered list of *candidates*, not a single answer. The caller
 // queries them and keeps the first that resolves.
 //
-// Patterns mirror each carrier's own `invalid_input` check so we never send a
-// number a carrier would reject outright. Order within a group is by how
-// common the carrier is for that shape; Shiprocket is always last because it
-// accepts almost anything and only resolves shipments booked through it.
+// The patterns below are each carrier's *typical* shape and set the order.
+// After them come every other carrier whose own format check (validate.ts)
+// accepts the number, so auto-detect asks every carrier that could own it,
+// not only the likely ones. Shiprocket is always last because it accepts
+// almost anything and only resolves shipments booked through it.
 
 const CANDIDATES: { id: string; pattern: RegExp }[] = [
   // Four letters + ten digits: Ekart / Flipkart (e.g. "FMPP4307095480").
@@ -37,5 +40,9 @@ export const AUTO_CARRIER = "auto";
 export function detectCarriers(trackingNumber: string): string[] {
   const id = trackingNumber.trim();
   if (!id) return [];
-  return CANDIDATES.filter((c) => c.pattern.test(id)).map((c) => c.id);
+  const likely = CANDIDATES.filter((c) => c.pattern.test(id)).map((c) => c.id);
+  const possible = FORMAT_CARRIERS.filter((c) => !likely.includes(c) && validTrackingNumber(c, id));
+  const all = [...likely, ...possible];
+  // Shiprocket last, wherever it came from.
+  return [...all.filter((c) => c !== "shiprocket"), ...all.filter((c) => c === "shiprocket")];
 }

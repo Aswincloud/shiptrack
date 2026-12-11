@@ -42,6 +42,23 @@ describe("detectCarriers", () => {
     }
   });
 
+  it("asks every carrier whose format accepts the number, not just Shiprocket", () => {
+    // Mixed letters and digits matched only Shiprocket's pattern before, so
+    // auto-detect asked Shiprocket alone and reported its "not found".
+    const got = detectCarriers("ST6IRVW3VPE6");
+    expect(got).toEqual(expect.arrayContaining(["tpc", "franchexpress", "shiprocket"]));
+    expect(got.length).toBeGreaterThan(1);
+  });
+
+  it("keeps Shiprocket last and never repeats a carrier", () => {
+    for (const n of ["ST6IRVW3VPE6", "26090201261096", "22638510764", "A3983104", "FMPP4307095480"]) {
+      const got = detectCarriers(n);
+      expect(got[got.length - 1]).toBe("shiprocket");
+      expect(new Set(got).size).toBe(got.length);
+      for (const id of got) expect(getCarrier(id)).toBeDefined();
+    }
+  });
+
   it("returns nothing for an empty string", () => {
     expect(detectCarriers("  ")).toEqual([]);
   });

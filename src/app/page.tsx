@@ -15,7 +15,6 @@ import { IntervalPicker } from "./components/IntervalPicker";
 import { WatchRequestForm } from "./components/WatchRequestForm";
 
 const DEFAULT_INTERVAL_SECONDS = 15 * 60;
-const LAST_CARRIER_KEY = "shiptrack:last-carrier";
 
 const CARRIER_LABELS: Record<string, string> = {
   bluedart: "Blue Dart",
@@ -133,7 +132,9 @@ export default function Home() {
         setResult(hit.result);
         setResolvedCarrier(hit.carrier);
         // Make the lookup addressable: refresh/back/share keeps the result.
-        const q = new URLSearchParams({ carrier: hit.carrier, tracking: cleaned });
+        // An auto-detected hit keeps "auto" in the URL, so a refresh shows the
+        // picker as the user left it rather than switched to the match.
+        const q = new URLSearchParams({ carrier: carrierSel, tracking: cleaned });
         window.history.replaceState(null, "", `/?${q}`);
         return;
       }
@@ -149,20 +150,29 @@ export default function Home() {
         return;
       }
 
-      // Auto mode and nothing resolved. If every candidate said "not found",
-      // say which ones we asked; otherwise surface the most useful failure.
-      const notFoundAll = failures.every((f) => !f.ok && f.body.error === "not_found");
-      if (notFoundAll) {
+      // Auto mode and nothing resolved. "Not found" and "not this carrier's
+      // format" both mean the shipment isn't there; name every carrier we
+      // asked, and only single out the ones we couldn't reach. Reporting one
+      // carrier's failure here ("no shipment at Shiprocket") read as if that
+      // was the only carrier checked.
+      const failed = failures.filter((f): f is LookupOutcome & { ok: false } => !f.ok);
+      const absent = (f: LookupOutcome & { ok: false }) => f.body.error === "not_found" || f.body.error === "invalid_input";
+      const unreachable = failed.filter((f) => !absent(f));
+      const checked = targets.filter((id) => !unreachable.some((f) => f.carrier === id));
+      if (unreachable.length === 0) {
         setError({
           msg: `No shipment found with that number at ${listLabels(targets)}. If it was booked in the last day, pick the carrier and we can watch it for you.`,
           retry: false,
         });
         return;
       }
-      const worst =
-        failures.find((f) => !f.ok && (f.body.error === "rate_limited" || f.body.error === "upstream_error" || f.body.error === "network")) ??
-        failures[0];
-      if (worst && !worst.ok) setError(describeFailure(worst, worst.carrier || targets[0]));
+      const down = listLabels(unreachable.map((f) => f.carrier).filter(Boolean));
+      setError({
+        msg: checked.length
+          ? `Not found at ${listLabels(checked)}. Couldn't reach ${down || "one carrier"} just now, so try again shortly.`
+          : describeFailure(unreachable[0], unreachable[0].carrier || targets[0]).msg,
+        retry: true,
+      });
     } catch (err) {
       setError({ msg: err instanceof Error ? err.message : "Network error", retry: true });
     } finally {
@@ -170,9 +180,10 @@ export default function Home() {
     }
   }, []);
 
-  // Restore state on load: ?carrier=&tracking= deep links win, else the last
-  // carrier this browser used. Done async so no setState runs synchronously
-  // inside the effect body.
+  // Restore state on load from a ?carrier=&tracking= deep link; otherwise the
+  // picker starts on auto-detect. (It used to restore the last carrier this
+  // browser picked, which made the default look random.) Done async so no
+  // setState runs synchronously inside the effect body.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -181,13 +192,7 @@ export default function Home() {
       const params = new URLSearchParams(window.location.search);
       const qCarrier = params.get("carrier") ?? "";
       const qTracking = (params.get("tracking") ?? "").trim();
-      let stored: string | null = null;
-      try {
-        stored = window.localStorage.getItem(LAST_CARRIER_KEY);
-      } catch {
-        /* storage unavailable */
-      }
-      const initial = isKnownCarrier(qCarrier) ? qCarrier : stored && isKnownCarrier(stored) ? stored : AUTO_CARRIER;
+      const initial = isKnownCarrier(qCarrier) ? qCarrier : AUTO_CARRIER;
       setCarrier(initial);
       if (qTracking) {
         setTracking(qTracking);
@@ -201,11 +206,6 @@ export default function Home() {
 
   function chooseCarrier(id: string) {
     setCarrier(id);
-    try {
-      window.localStorage.setItem(LAST_CARRIER_KEY, id);
-    } catch {
-      /* storage unavailable */
-    }
   }
 
   function handleSubmit(e: React.FormEvent) {
