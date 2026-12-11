@@ -1,23 +1,12 @@
 name: Dependabot auto-merge
 
-# Merges Dependabot's minor/patch PRs once both Workers builds (the real CI:
-# `npm ci` + full build) and the Socket.dev supply-chain check pass. Majors are
-# left for a human.
-#
-# No PAT. The merge is done by the aswincloud-merger GitHub App, which is
-# exempt from the code-owner review rule (org-codeowner-review) and is the only
-# App that is. Its 1-hour token comes from token-broker, which issues it ONLY to
-# this file on main for pull_request_target in this repo (rule
-# "dependabot-merge" in Aswincloud/token-broker src/policy.ts).
-#
-# Why pull_request_target: it runs this workflow file from the BASE branch, so
-# a PR can't change the code that receives the merge token (plain pull_request
-# would run the PR's copy, and Dependabot PRs do edit workflow files). This job
-# must therefore never check out or execute anything from the PR: it only reads
-# PR metadata and checks through the API. The merge queue then re-runs the
-# required checks on the merge commit before anything lands.
+# Thin caller (added by the org reconciler). The logic and its safety notes
+# live in Aswincloud/.github .github/workflows/dependabot-merge.yml. Patch and
+# minor Dependabot PRs merge through the merge queue once every check,
+# including Socket.dev, has passed; majors wait for a human. No PAT.
 on:
-  # Intentional: runs main's copy, never checks out or runs PR code, gated on dependabot[bot] (see header).
+  # Intentional: runs this file from the base branch and never checks out or
+  # runs PR code; the reusable job is gated on dependabot[bot] PRs.
   pull_request_target: # zizmor: ignore[dangerous-triggers]
     types: [opened, synchronize, reopened]
 
@@ -28,81 +17,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  automerge:
-    runs-on: ubuntu-latest
-    # Only Dependabot's own PRs from its own branches in this repo.
-    if: >-
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.event.pull_request.head.ref, 'dependabot/')
-    timeout-minutes: 45
+  dependabot:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
     permissions:
       contents: read
       pull-requests: read
       checks: read
-      id-token: write # OIDC for token-broker
-    steps:
-      - name: Harden the runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit # TODO: block once a run shows the OIDC host
-
-      - name: Read update metadata
-        id: meta
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Skip majors
-        if: steps.meta.outputs.update-type == 'version-update:semver-major'
-        run: 'echo "↷ Major update: leaving it for a human review."'
-
-      - name: Wait for both Workers builds and Socket
-        if: steps.meta.outputs.update-type != 'version-update:semver-major'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR: ${{ github.event.pull_request.number }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          want='["Workers Builds: shiptrack","Workers Builds: shiptrack-poller","Socket Security: Pull Request Alerts"]'
-          n=$(jq length <<<"$want")
-          for _ in $(seq 1 80); do
-            checks="$(gh pr checks "$PR" --repo "$REPO" --json name,bucket \
-              --jq "[.[] | select(.name as \$x | $want | index(\$x))]" || echo '[]')"
-            total="$(jq '[.[].name] | unique | length' <<<"$checks")"
-            passed="$(jq '[.[] | select(.bucket == "pass") | .name] | unique | length' <<<"$checks")"
-            failed="$(jq '[.[] | select(.bucket == "fail" or .bucket == "cancel")] | length' <<<"$checks")"
-            if [ "$failed" -gt 0 ]; then echo "✗ A required build or the Socket check failed: not merging."; exit 1; fi
-            if [ "$total" -eq "$n" ] && [ "$passed" -eq "$n" ]; then echo "✓ Workers builds and Socket passed."; exit 0; fi
-            sleep 30
-          done
-          echo "✗ Timed out waiting for checks."; exit 1
-
-      - name: Get a merger token from token-broker
-        id: tok
-        if: steps.meta.outputs.update-type != 'version-update:semver-major'
-        run: |
-          set -euo pipefail
-          oidc=$(curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://token-broker.aswincloud.com" | jq -r .value)
-          tok=$(curl -sSf -X POST https://token-broker.aswincloud.com/token \
-            -H "Authorization: Bearer $oidc" -H 'Content-Type: application/json' \
-            -d '{"repositories":["shiptrack"],"permissions":{"contents":"write","pull_requests":"write"}}' | jq -r .token)
-          [ -n "$tok" ] && [ "$tok" != null ]
-          echo "::add-mask::$tok"
-          echo "token=$tok" >> "$GITHUB_OUTPUT"
-
-      - name: Enqueue in the merge queue
-        if: steps.meta.outputs.update-type != 'version-update:semver-major'
-        env:
-          GH_TOKEN: ${{ steps.tok.outputs.token }}
-          PR: ${{ github.event.pull_request.number }}
-          REPO: ${{ github.repository }}
-          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
-        run: |
-          set -euo pipefail
-          # main uses a merge queue; this enqueues the PR (the queue re-runs
-          # the required checks, including Socket, before merging).
-          gh pr merge "$PR" --repo "$REPO"
-          echo "✓ Queued #$PR ($UPDATE_TYPE)."
+      statuses: read
+      id-token: write
+    # @main on purpose: token-broker only trusts this file on .github's main.
+    uses: Aswincloud/.github/.github/workflows/dependabot-merge.yml@main # zizmor: ignore[unpinned-uses]
