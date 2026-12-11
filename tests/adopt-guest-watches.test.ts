@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -75,6 +75,21 @@ describe("adoptGuestWatches", () => {
     expect(row("dup")).toMatchObject({ user_id: null, status: "pending" });
   });
 
+  it("adopts only the newest of duplicate guest requests for one shipment", async () => {
+    guest("old", { created: NOW - 600, tn: "PON8" });
+    guest("new", { created: NOW - 60, tn: "PON8" });
+    expect(await adoptGuestWatches(db, USER, "buyer@example.com", NOW)).toBe(1);
+    expect(row("new").user_id).toBe(USER);
+    expect(row("old").user_id).toBeNull();
+  });
+
+  it("adopts nothing once the account is at the cap", async () => {
+    for (let i = 0; i < MAX_OPEN_WATCHES_PER_USER; i++) guest(`own${i}`, { user: USER, status: "active", tn: `PON9${i}` });
+    guest("extra", { tn: "PON70" });
+    expect(await adoptGuestWatches(db, USER, "buyer@example.com", NOW)).toBe(0);
+    expect(row("extra").user_id).toBeNull();
+  });
+
   it("stops at the open-watch cap, newest requests first", async () => {
     for (let i = 0; i < MAX_OPEN_WATCHES_PER_USER - 1; i++) guest(`own${i}`, { user: USER, status: "active", tn: `PON9${i}` });
     guest("older", { created: NOW - 7200, tn: "PON71" });
@@ -86,6 +101,13 @@ describe("adoptGuestWatches", () => {
 });
 
 describe("adoptGuestWatchesForUser", () => {
+  // It reads the real clock; pin it to the fixtures' NOW so they never expire.
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW * 1000);
+  });
+  afterEach(() => vi.useRealTimers());
+
   it("only adopts for a verified address", async () => {
     guest("w1");
     sqlite.prepare(`UPDATE users SET email_verified = 0 WHERE id = ?`).run(USER);

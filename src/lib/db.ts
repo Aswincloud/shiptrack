@@ -319,25 +319,36 @@ export async function adoptGuestWatches(
 ): Promise<number> {
   const address = email.trim().toLowerCase();
   if (!address) return 0;
-  const room = MAX_OPEN_WATCHES_PER_USER - (await countOpenWatchesForUser(db, userId));
-  if (room <= 0) return 0;
+  const since = now - CONFIRM_TTL_SECONDS;
+  // One statement, so the room left under the cap is counted at the moment of
+  // the write: two sign-ins racing can't each see "one slot left" and both
+  // fill it. D1 runs each statement atomically, not a read followed by a write.
+  // Among guest rows for the same shipment, only the newest is adopted.
+  const eligible = (t: string) =>
+    `${t}.user_id IS NULL AND ${t}.email != '' AND lower(${t}.email) = ?
+     AND (${t}.status = 'active' OR (${t}.status = 'pending' AND ${t}.created_at >= ?))`;
   const res = await db
     .prepare(
       `UPDATE watches SET user_id = ?, status = 'active', confirmed_at = COALESCE(confirmed_at, ?)
        WHERE id IN (
          SELECT g.id FROM watches g
-         WHERE g.user_id IS NULL AND g.email != '' AND lower(g.email) = ?
-           AND (g.status = 'active' OR (g.status = 'pending' AND g.created_at >= ?))
+         WHERE ${eligible("g")}
            AND NOT EXISTS (
              SELECT 1 FROM watches o
              WHERE o.user_id = ? AND o.status IN ('pending','active')
                AND o.carrier = g.carrier AND o.tracking_number = g.tracking_number
            )
+           AND NOT EXISTS (
+             SELECT 1 FROM watches n
+             WHERE ${eligible("n")}
+               AND n.carrier = g.carrier AND n.tracking_number = g.tracking_number
+               AND (n.created_at > g.created_at OR (n.created_at = g.created_at AND n.id > g.id))
+           )
          ORDER BY g.created_at DESC
-         LIMIT ?
+         LIMIT max(0, ? - (SELECT COUNT(*) FROM watches c WHERE c.user_id = ? AND c.status IN ('pending','active')))
        )`,
     )
-    .bind(userId, now, address, now - CONFIRM_TTL_SECONDS, userId, room)
+    .bind(userId, now, address, since, userId, address, since, MAX_OPEN_WATCHES_PER_USER, userId)
     .run();
   return res.meta?.changes ?? 0;
 }
