@@ -84,6 +84,7 @@ export function AddWatchModal({
         label: label.trim() || null,
         status: body.status === "pending_confirmation" ? "pending" : "active",
         lastKnownStatus: null,
+        lastEventDescription: null,
         estimatedDelivery: null,
         lastPolledAt: null,
         createdAt: Math.floor(Date.now() / 1000),

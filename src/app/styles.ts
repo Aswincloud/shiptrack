@@ -92,7 +92,6 @@ export function statusPillStyle(status: string): CSSProperties {
     background: palette.bg,
     border: `1px solid ${palette.border}`,
     color: palette.color,
-    textTransform: "capitalize",
     letterSpacing: "-0.005em",
   };
 }

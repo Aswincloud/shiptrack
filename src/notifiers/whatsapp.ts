@@ -1,6 +1,6 @@
 import { Notifier, NotifierError } from "./types";
 import { getCarrier } from "@/carriers/registry";
-import { humanStatus } from "@/lib/status";
+import { displayStatus } from "@/lib/status";
 import { formatEventTime } from "@/lib/dates";
 import { sendTrackingUpdate, whatsappConfigured, WhatsAppError } from "@/lib/whatsapp";
 
@@ -26,18 +26,6 @@ export function shouldNotifyWhatsapp(status: string, isFirstScan: boolean): bool
   return isFirstScan || WHATSAPP_MILESTONES.has(status);
 }
 
-// Header text per milestone (only used when the template has a header
-// parameter). Phrased as the news itself, since it's what the lock-screen
-// preview shows.
-const HEADLINES: Record<string, string> = {
-  picked_up: "Picked up",
-  in_transit: "In transit",
-  out_for_delivery: "Out for delivery",
-  delivered: "Delivered",
-  exception: "Delivery issue",
-  returned: "Returned to sender",
-};
-
 export const whatsappMeta: Notifier = {
   id: "whatsapp",
   name: "WhatsApp (Meta Cloud API)",
@@ -47,12 +35,16 @@ export const whatsappMeta: Notifier = {
     }
     const w = payload.watch;
     const carrierName = getCarrier(w.carrier)?.name ?? w.carrier;
-    const status = humanStatus(payload.newStatus);
     const desc = (payload.event.description ?? "").trim();
-    // Avoid "Delivered: Delivered". Only append the carrier's wording when it
-    // adds something beyond the status label.
-    const statusText =
-      desc && !desc.toLowerCase().includes(status.toLowerCase()) ? `${status} · ${desc}` : status;
+    // Same label as the site and email, from this scan's wording. It is also
+    // the header, which is what the lock-screen preview shows.
+    const status = displayStatus(payload.newStatus, desc);
+    // Avoid "Delivered · Delivered" and "Call placed… · Call placed to
+    // consignee": when the label is (part of) the carrier's own wording, send
+    // the wording once.
+    const d = desc.toLowerCase();
+    const echoes = d.includes(status.toLowerCase()) || d.startsWith(status.replace(/…$/, "").toLowerCase());
+    const statusText = desc ? (echoes ? desc : `${status} · ${desc}`) : status;
 
     try {
       await sendTrackingUpdate(env, payload.to, {
@@ -63,7 +55,7 @@ export const whatsappMeta: Notifier = {
         location: payload.event.location || carrierName,
         time: formatEventTime(payload.event.timestamp) || "just now",
         status: statusText,
-        headline: HEADLINES[payload.newStatus] ?? status,
+        headline: status,
       });
     } catch (err) {
       if (err instanceof WhatsAppError) {
