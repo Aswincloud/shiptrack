@@ -60,6 +60,11 @@ function mapStatus(statusType: string | undefined, status: string | undefined): 
   // "Out for pickup" before anything is collected; let the text decide those.
   const t = (status ?? "").toLowerCase();
   if (isAwaitingPickup(t)) return "pending";
+  // "Manifested" is the seller creating the shipment; Delhivery's next state
+  // is "Not Picked". It was read as picked_up, sending a false "picked up".
+  // A failed or returning manifest isn't a fresh booking; leave those to the
+  // failure/return rules below.
+  if (t.includes("manifest") && !/fail|cancel|reject|rto|return/.test(t)) return "pending";
   if (code === "PU") return "picked_up";
 
   if (isFailedAttempt(t)) return "exception";
@@ -86,12 +91,13 @@ function mapStatus(statusType: string | undefined, status: string | undefined): 
     t.includes("closed")
   )
     return "exception";
-  if (t.includes("picked") || t.includes("pickup") || t.includes("pick up") || t.includes("manifest")) return "picked_up";
+  if (t.includes("picked") || t.includes("pickup") || t.includes("pick up")) return "picked_up";
   if (
     t.includes("transit") ||
     t.includes("scan") ||
     t.includes("dispatched") ||
     t.includes("received") ||
+    t.includes("recieved") ||
     t.includes("departed") ||
     t.includes("arrived") ||
     t.includes("bag")

@@ -90,6 +90,7 @@ function mapStatus(text: string): ShipmentStatus {
     t.includes("despatch") ||
     t.includes("dispatch") ||
     t.includes("received") ||
+    t.includes("recieved") ||
     t.includes("transit") ||
     t.includes("forward") ||
     t.includes("arrived") ||

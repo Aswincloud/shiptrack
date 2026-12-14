@@ -44,7 +44,7 @@ function mapStatus(text: string): ShipmentStatus {
     return "out_for_delivery";
   }
   if (t.includes("picked") || t.includes("pickup") || t.includes("pick up")) return "picked_up";
-  if (t.includes("transit") || t.includes("in-scan") || t.includes("inscan") || t.includes("outscan") || t.includes("dispatched") || t.includes("arrived") || t.includes("bag") || t.includes("received") || t.includes("shipment") || t.includes("order received")) {
+  if (t.includes("transit") || t.includes("in-scan") || t.includes("inscan") || t.includes("outscan") || t.includes("dispatched") || t.includes("arrived") || t.includes("bag") || t.includes("received") || t.includes("recieved") || t.includes("shipment") || t.includes("order received")) {
     return "in_transit";
   }
   return "unknown";

@@ -54,7 +54,8 @@ function mapStatus(text: string): ShipmentStatus {
     t.includes("dispatched") ||
     t.includes("bagged") ||
     t.includes("forwarded") ||
-    t.includes("received")
+    t.includes("received") ||
+    t.includes("recieved")
   ) {
     return "in_transit";
   }
