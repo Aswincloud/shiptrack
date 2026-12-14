@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { TrackingResult } from "@/carriers/types";
 import { AUTO_CARRIER, detectCarriers } from "@/carriers/detect";
-import { humanStatus } from "@/lib/status";
+import { displayStatus } from "@/lib/status";
 import { inputStyle, buttonStyle, buttonGhostStyle, cardStyle, statusPillStyle } from "./styles";
 import { Timeline } from "./components/Timeline";
 import { ResultMeta } from "./components/ResultMeta";
@@ -415,7 +415,7 @@ export default function Home() {
                     <CopyButton value={result.trackingNumber} />
                   </div>
                 </div>
-                <span style={statusPillStyle(result.status)}>{humanStatus(result.status)}</span>
+                <span style={statusPillStyle(result.status)}>{displayStatus(result.status, result.events[result.events.length - 1]?.description)}</span>
               </div>
               {result.origin && result.destination && (
                 <div style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 12, fontSize: 14, color: "var(--fg-soft)" }}>
@@ -429,7 +429,7 @@ export default function Home() {
                 <ShareButton
                   url={`${typeof window !== "undefined" ? window.location.origin : ""}/track/${encodeURIComponent(result.carrier)}/${encodeURIComponent(result.trackingNumber)}`}
                   title={`Track ${result.trackingNumber}`}
-                  text={`Tracking ${labelForCarrier(result.carrier)} shipment ${result.trackingNumber} — ${humanStatus(result.status)}`}
+                  text={`Tracking ${labelForCarrier(result.carrier)} shipment ${result.trackingNumber} — ${displayStatus(result.status, result.events[result.events.length - 1]?.description)}`}
                 />
               </div>
             </div>

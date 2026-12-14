@@ -1,4 +1,5 @@
 import { formatEta, formatEventTime } from "./dates";
+import { displayStatus } from "./status";
 export interface EmailEnv {
   RESEND_API_KEY: string;
   RESEND_FROM: string;
@@ -137,10 +138,13 @@ function statusColors(status: string): { bg: string; fg: string } {
   return { bg: "#f1f5f9", fg: "#475569" };
 }
 
-function statusPill(status: string): string {
+// Colour from the status enum, text from the display label. Never pass the
+// label to statusColors: it matches substrings, so "Awaiting pickup" would
+// turn amber and "Delivery rescheduled" green.
+function statusPill(status: string, label: string = displayStatus(status)): string {
   const { bg, fg } = statusColors(status);
   return `<span style="display:inline-block;background:${bg};color:${fg};font-size:13px;font-weight:600;padding:5px 12px;border-radius:999px;">${escapeHtml(
-    humanStatus(status),
+    label,
   )}</span>`;
 }
 
@@ -176,7 +180,7 @@ function shipmentCard(args: {
     <tr><td style="padding:14px 18px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         <tr><td style="padding:2px 0;color:#94a3b8;font-size:13px;">Carrier</td><td style="padding:2px 0;color:#0f172a;font-size:13px;font-weight:600;text-align:right;">${escapeHtml(
-          humanStatus(args.carrier),
+          titleCase(args.carrier),
         )}</td></tr>
         <tr><td style="padding:2px 0;color:#94a3b8;font-size:13px;">Tracking #</td><td style="padding:2px 0;color:#0f172a;font-size:13px;font-weight:600;text-align:right;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">${escapeHtml(
           args.trackingNumber,
@@ -231,18 +235,21 @@ export function statusChangeEmail(args: {
   unsubscribeUrl: string;
 }): { subject: string; html: string; text: string } {
   const ref = args.label ?? args.trackingNumber;
-  const subject = `${ref}: ${humanStatus(args.newStatus)}`;
+  // The label comes from this scan's wording ("Label created", "Arrived at
+  // hub"), so the subject says what the carrier said, not a generic stage.
+  const label = displayStatus(args.newStatus, args.description);
+  const subject = `${ref}: ${label}`;
   const meta = [formatEventTime(args.timestamp), args.location].filter(Boolean).join(" · ");
   const { fg } = statusColors(args.newStatus);
 
   const html = shell({
-    preheader: `${humanStatus(args.newStatus)} — ${args.description}`,
+    preheader: `${label} — ${args.description}`,
     heading: "Shipment update",
     accent: fg,
     bodyHtml: `
-      <p style="margin:0 0 14px;">${statusPill(args.newStatus)}${
+      <p style="margin:0 0 14px;">${statusPill(args.newStatus, label)}${
         args.oldStatus
-          ? `<span style="color:#94a3b8;font-size:13px;padding-left:10px;">was ${escapeHtml(humanStatus(args.oldStatus))}</span>`
+          ? `<span style="color:#94a3b8;font-size:13px;padding-left:10px;">was ${escapeHtml(displayStatus(args.oldStatus))}</span>`
           : ""
       }</p>
       ${shipmentCard(args)}
@@ -260,7 +267,7 @@ export function statusChangeEmail(args: {
   });
   const etaLine = formatEta(args.estimatedDelivery);
   const eta = etaLine ? `\nExpected delivery: ${etaLine}` : "";
-  const text = `${humanStatus(args.newStatus)}: ${args.description}${meta ? ` (${meta})` : ""}${eta}\nUnsubscribe: ${args.unsubscribeUrl}`;
+  const text = `${label}: ${args.description}${meta ? ` (${meta})` : ""}${eta}\nUnsubscribe: ${args.unsubscribeUrl}`;
   return { subject, html, text };
 }
 
@@ -335,7 +342,7 @@ export function watchExpiredEmail(args: {
     heading: "We stopped watching this shipment",
     accent: "#d97706",
     bodyHtml: `
-      <p style="margin:0 0 14px;">${escapeHtml(humanStatus(args.carrier))} hasn't reported a single scan for this shipment in ${args.days} days, so we've stopped checking it. This usually means the tracking number was mistyped or the shipment was never booked.</p>
+      <p style="margin:0 0 14px;">${escapeHtml(titleCase(args.carrier))} hasn't reported a single scan for this shipment in ${args.days} days, so we've stopped checking it. This usually means the tracking number was mistyped or the shipment was never booked.</p>
       ${shipmentCard(args)}
       <p style="margin:0 0 18px;color:#94a3b8;font-size:13px;">If the parcel is real, double-check the number with the sender and add it again from your dashboard.</p>
       ${button(`${args.appUrl}/dashboard`, "Open dashboard")}
@@ -458,7 +465,8 @@ export function emailChangeConfirmEmail(args: {
   return { subject, html, text };
 }
 
-function humanStatus(s: string): string {
+// "stcourier" -> "Stcourier"; only for carrier ids without a registry name.
+function titleCase(s: string): string {
   return s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 

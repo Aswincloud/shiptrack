@@ -1,6 +1,9 @@
 import type { D1Database } from "@cloudflare/workers-types";
 
 export interface WatchRow {
+  // Wording of the newest recorded scan (from `events`). Only set by queries
+  // that select it (listWatchesByUser); used for the dashboard status label.
+  last_event_description?: string | null;
   id: string;
   user_id: string | null;
   email: string;
@@ -74,6 +77,7 @@ export interface AdminWatchRequestView {
   label: string | null;
   status: WatchRow["status"];
   last_known_status: string | null;
+  last_event_description: string | null;
   created_at: number;
   confirmed_at: number | null;
   last_polled_at: number | null;
@@ -222,7 +226,9 @@ export async function getWatchForUser(
 
 export async function listWatchesByUser(db: D1Database, userId: string): Promise<WatchRow[]> {
   const res = await db
-    .prepare(`SELECT * FROM watches WHERE user_id = ? ORDER BY created_at DESC`)
+    // The newest scan's wording rides along so the dashboard can label the
+    // status the way the carrier put it; the poller writes it on every alert.
+    .prepare(`SELECT watches.*, (SELECT description FROM events e WHERE e.watch_id = watches.id ORDER BY e.id DESC LIMIT 1) AS last_event_description FROM watches WHERE user_id = ? ORDER BY created_at DESC`)
     .bind(userId)
     .all<WatchRow>();
   return res.results ?? [];
@@ -561,6 +567,7 @@ export async function listWatchRequestsForAdmin(
   const res = await db
     .prepare(
       `SELECT id, email, phone, carrier, tracking_number, label, status, last_known_status,
+              (SELECT description FROM events e WHERE e.watch_id = watches.id ORDER BY e.id DESC LIMIT 1) AS last_event_description,
               created_at, confirmed_at, last_polled_at, admin_hidden_at
        FROM watches
        WHERE user_id IS NULL

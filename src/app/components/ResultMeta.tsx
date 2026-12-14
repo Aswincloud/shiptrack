@@ -2,9 +2,10 @@ import type { TrackingEvent } from "@/carriers/types";
 import { displayCarrierDate, formatEta } from "@/lib/dates";
 import { TimeAgo } from "./TimeAgo";
 
-// The two lines under the waybill: when the newest scan happened (normalised,
-// with a live "x ago"), and the carrier's expected delivery date. Shared by
-// the home result card and the public /track page.
+// The lines under the waybill: the newest scan in the carrier's own words
+// (the status pill is a short label for it), when it happened (normalised,
+// with a live "x ago"), and the expected delivery date. Shared by the home
+// result card and the public /track page.
 export function ResultMeta({ events, estimatedDelivery }: { events: TrackingEvent[]; estimatedDelivery?: string }) {
   const latest = events[events.length - 1];
   const when = latest ? displayCarrierDate(latest.timestamp) : null;
@@ -13,6 +14,14 @@ export function ResultMeta({ events, estimatedDelivery }: { events: TrackingEven
 
   return (
     <>
+      {latest?.description && (
+        <div style={{ marginTop: 12, fontSize: 15, fontWeight: 600, color: "var(--fg)", lineHeight: 1.35 }}>
+          {latest.description}
+          {latest.location && (
+            <span style={{ fontWeight: 400, color: "var(--muted)" }}> · {latest.location}</span>
+          )}
+        </div>
+      )}
       {when && when.text && (
         <div style={{ marginTop: 10, fontSize: 13, color: "var(--muted)", display: "flex", gap: 6, flexWrap: "wrap" }}>
           <span>Latest scan:</span>

@@ -6,6 +6,7 @@ import { IntervalPicker } from "../../components/IntervalPicker";
 import type { ClientWatch } from "./types";
 import { th, td, trStyle } from "./tableStyles";
 import { formatEta } from "@/lib/dates";
+import { displayStatus } from "@/lib/status";
 
 // Delivered/returned watches are auto-removed this long after completion.
 const PURGE_GRACE_DAYS = 7;
@@ -123,7 +124,7 @@ function WatchRow({
         w.status === "pending"
         ? "awaiting confirmation"
         : w.lastKnownStatus
-          ? w.lastKnownStatus.replace(/_/g, " ")
+          ? displayStatus(w.lastKnownStatus, w.lastEventDescription)
           : // Active watch with no scan yet — e.g. a pre-tracked AWB the carrier
             // hasn't ingested. Make that explicit rather than showing "active".
             "awaiting first scan";

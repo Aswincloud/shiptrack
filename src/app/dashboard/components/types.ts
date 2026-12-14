@@ -6,6 +6,8 @@ export interface ClientWatch {
   label: string | null;
   status: string;
   lastKnownStatus: string | null;
+  // Newest scan's wording, for the status label (null before any scan).
+  lastEventDescription: string | null;
   estimatedDelivery: string | null;
   lastPolledAt: number | null;
   createdAt: number;
@@ -37,6 +39,7 @@ export interface AdminWatchRequest {
   label: string | null;
   status: string;
   last_known_status: string | null;
+  last_event_description: string | null;
   created_at: number;
   confirmed_at: number | null;
   last_polled_at: number | null;

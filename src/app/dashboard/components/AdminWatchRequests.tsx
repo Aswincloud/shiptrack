@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { buttonGhostStyle, cardStyle, statusPillStyle } from "../../styles";
-import { humanStatus } from "@/lib/status";
+import { displayStatus } from "@/lib/status";
 import { formatPhoneForDisplay } from "@/lib/whatsapp";
 import type { AdminWatchRequest } from "./types";
 import { th, td } from "./tableStyles";
@@ -229,7 +229,7 @@ function RequestsTable({
                   </td>
                   <td style={td} data-label="Latest status">
                     {r.last_known_status ? (
-                      <span style={statusPillStyle(r.last_known_status)}>{humanStatus(r.last_known_status)}</span>
+                      <span style={statusPillStyle(r.last_known_status)}>{displayStatus(r.last_known_status, r.last_event_description)}</span>
                     ) : (
                       <span style={{ color: "var(--muted)", fontSize: 12 }}>
                         {r.last_polled_at ? "No scan yet" : "Not polled yet"}

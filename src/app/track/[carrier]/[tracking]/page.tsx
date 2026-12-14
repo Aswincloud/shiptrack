@@ -4,7 +4,7 @@ import Link from "next/link";
 import { getCarrier } from "@/carriers/registry";
 import { CarrierError, trackOptionsFromEnv, type TrackingResult } from "@/carriers/types";
 import { getEnvAsync } from "@/lib/env";
-import { humanStatus } from "@/lib/status";
+import { displayStatus } from "@/lib/status";
 import { Timeline } from "@/app/components/Timeline";
 import { ResultMeta } from "@/app/components/ResultMeta";
 import { ShareButton } from "@/app/components/ShareButton";
@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const { result } = await lookup(carrierId, tracking);
   const path = `/track/${carrierId}/${tracking}`;
 
-  const status = result ? humanStatus(result.status) : null;
+  const status = result ? displayStatus(result.status, result.events[result.events.length - 1]?.description) : null;
   const title = status ? `${tracking} · ${status}` : `Track ${tracking} (${carrierName})`;
 
   let description = `Live tracking status and scan history for ${carrierName} shipment ${tracking}.`;
@@ -142,7 +142,7 @@ export default async function PublicTrackPage({ params }: { params: Promise<Para
                   <CopyButton value={result.trackingNumber} />
                 </div>
               </div>
-              <span style={statusPillStyle(result.status)}>{humanStatus(result.status)}</span>
+              <span style={statusPillStyle(result.status)}>{displayStatus(result.status, result.events[result.events.length - 1]?.description)}</span>
             </div>
             {result.origin && result.destination && (
               <div style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 12, fontSize: 14, color: "var(--fg-soft)" }}>
@@ -155,7 +155,7 @@ export default async function PublicTrackPage({ params }: { params: Promise<Para
             <div style={{ marginTop: 16 }}>
               <ShareButton
                 title={`Track ${result.trackingNumber}`}
-                text={`Tracking ${carrier.name} shipment ${result.trackingNumber} — ${humanStatus(result.status)}`}
+                text={`Tracking ${carrier.name} shipment ${result.trackingNumber} — ${displayStatus(result.status, result.events[result.events.length - 1]?.description)}`}
               />
             </div>
           </div>
