@@ -58,6 +58,12 @@ describe("shree maruti parser", () => {
     expect(r.status).toBe("pending");
   });
 
+  it("reads uncategorised 'Return pickup scheduled' as returned, not pending", async () => {
+    stubFetch([{ body: JSON.stringify({ statuses: [{ status: "rto_pickup", event: "", location: "MUMBAI", statusTimestamp: 1796910000000, category: "", subcategory: "Return pickup scheduled" }] }) }]);
+    const r = await shreemaruti.track("26000000000005");
+    expect(r.status).toBe("returned");
+  });
+
   it("shows epoch-ms scan times in IST", async () => {
     stubFetch([{ body: fixture("shreemaruti", "delivered.json") }]);
     const r = await shreemaruti.track("26000000000001");

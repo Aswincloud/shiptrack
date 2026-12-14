@@ -99,6 +99,9 @@ const AWAITING_PICKUP = [
 
 export function isAwaitingPickup(text: string): boolean {
   const t = text.toLowerCase();
+  // "Return pickup scheduled" / "RTO pickup" is the return leg, not a parcel
+  // yet to be collected from the sender: leave it to the return rules.
+  if (/\brto\b|return/.test(t)) return false;
   if (/\bout (?:to|for) p\/u\b/.test(t)) return true;
   const squashed = t.replace(/[^a-z]/g, "");
   return AWAITING_PICKUP.some((p) => squashed.includes(p));

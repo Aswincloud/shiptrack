@@ -104,7 +104,9 @@ describe("tpc relay", () => {
 describe("tpc misspelling", () => {
   // TPC's feed spells it "Recieved at …"; those scans used to map to unknown.
   it("reads 'Recieved at …' as in transit", async () => {
-    stubFetch([{ body: fixture("tpc", "in_transit.txt") }]);
+    // The misspelt scan alone, so carry-forward can't lend it an earlier status.
+    const feed = "Forwarding Details :\r\n\r\n08/09/2026    Time : 10:29:00\r\nCity : Pune   WayNo : MMAA1\r\nActivity : Recieved at Pune - BRD\r\nPieces : 1   Weight : 0.1\r\n";
+    stubFetch([{ body: feed }]);
     const r = await tpc.track("PON8334106");
     const rec = r.events.filter((e) => /^recieved/i.test(e.description));
     expect(rec.length).toBeGreaterThan(0);

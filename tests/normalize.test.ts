@@ -130,3 +130,11 @@ describe("isAwaitingPickup", () => {
     }
   });
 });
+
+describe("isAwaitingPickup on the return leg", () => {
+  it("leaves return pickups to the return rules", () => {
+    for (const t of ["Return pickup scheduled", "RTO Pickup Scheduled", "Out for pickup (return)"]) {
+      expect(isAwaitingPickup(t), t).toBe(false);
+    }
+  });
+});

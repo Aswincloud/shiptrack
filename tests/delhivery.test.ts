@@ -24,6 +24,16 @@ describe("delhivery manifested", () => {
   });
 });
 
+describe("delhivery manifestation failed", () => {
+  it("keeps a failed manifest an exception", async () => {
+    const body = { statusCode: 200, data: [{ awb: "1234567890125", status: { status: "Manifestation failed", statusType: "UD", statusDateTime: "2026-12-13T10:00:00" },
+      trackingStates: [{ label: "x", scans: [{ scan: "Manifestation failed", scanType: "UD", scannedLocation: "Bangalore", scanDateTime: "2026-12-13T10:00:00", scanNslRemark: "Manifestation failed" }] }] }] };
+    stubFetch([{ body: JSON.stringify(body) }]);
+    const r = await delhivery.track("1234567890125");
+    expect(r.events[0].status).toBe("exception");
+  });
+});
+
 describe("delhivery parser", () => {
   it("parses the public feed (no token) into a delivered result", async () => {
     stubFetch([{ body: fixture("delhivery", "public_delivered.json") }]);

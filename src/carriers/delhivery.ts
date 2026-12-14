@@ -62,7 +62,9 @@ function mapStatus(statusType: string | undefined, status: string | undefined): 
   if (isAwaitingPickup(t)) return "pending";
   // "Manifested" is the seller creating the shipment; Delhivery's next state
   // is "Not Picked". It was read as picked_up, sending a false "picked up".
-  if (t.includes("manifest")) return "pending";
+  // A failed or returning manifest isn't a fresh booking; leave those to the
+  // failure/return rules below.
+  if (t.includes("manifest") && !/fail|cancel|reject|rto|return/.test(t)) return "pending";
   if (code === "PU") return "picked_up";
 
   if (isFailedAttempt(t)) return "exception";
