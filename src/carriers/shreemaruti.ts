@@ -1,5 +1,5 @@
 import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult } from "./types";
-import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, hasStringFields } from "./normalize";
+import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, hasStringFields, isAwaitingPickup } from "./normalize";
 import { validTrackingNumber } from "./validate";
 
 // Shree Maruti Courier (shreemaruti.com, Shree Maruti Integrated Logistics).
@@ -71,6 +71,7 @@ function mapStatus(category: string, text: string): ShipmentStatus {
   if (c === "ORDER_CONFIRMED" || c === "CREATED" || c === "READY_FOR_DISPATCH") return "pending";
 
   const t = text.toLowerCase();
+  if (isAwaitingPickup(t)) return "pending";
   if (isFailedAttempt(t)) return "exception";
   if (t.includes("rto") || t.includes("return")) return "returned";
   if (/\bdelivered\b/.test(t) && !/undelivered|not delivered/.test(t)) return "delivered";

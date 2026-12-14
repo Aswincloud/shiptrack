@@ -100,3 +100,14 @@ describe("tpc relay", () => {
     expect(spy.mock.calls[0][0]).toMatch(/^https:\/\/www\.tpcglobe\.com\//);
   });
 });
+
+describe("tpc misspelling", () => {
+  // TPC's feed spells it "Recieved at …"; those scans used to map to unknown.
+  it("reads 'Recieved at …' as in transit", async () => {
+    stubFetch([{ body: fixture("tpc", "in_transit.txt") }]);
+    const r = await tpc.track("PON8334106");
+    const rec = r.events.filter((e) => /^recieved/i.test(e.description));
+    expect(rec.length).toBeGreaterThan(0);
+    for (const e of rec) expect(e.status).toBe("in_transit");
+  });
+});

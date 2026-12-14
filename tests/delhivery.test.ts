@@ -4,6 +4,26 @@ import { fixture, stubFetch } from "./helpers";
 
 afterEach(() => vi.unstubAllGlobals());
 
+describe("delhivery manifested", () => {
+  // "Manifested" is the seller creating the shipment (next state: "Not
+  // Picked"). It used to read as picked_up and send a false "picked up".
+  it("reads a Manifested-only shipment as pending, not picked up", async () => {
+    const body = {
+      statusCode: 200,
+      data: [{
+        awb: "1234567890124",
+        destination: "Pondicherry",
+        status: { status: "Manifested", statusType: "UD", statusDateTime: "2026-12-13T10:00:00" },
+        trackingStates: [{ label: "Order Placed", scans: [{ scan: "Manifested", scanType: "UD", scannedLocation: "Bangalore", scanDateTime: "2026-12-13T10:00:00", scanNslRemark: "Shipment manifested" }] }],
+      }],
+    };
+    stubFetch([{ body: JSON.stringify(body) }]);
+    const r = await delhivery.track("1234567890124");
+    expect(r.events[0].status).toBe("pending");
+    expect(r.status).toBe("pending");
+  });
+});
+
 describe("delhivery parser", () => {
   it("parses the public feed (no token) into a delivered result", async () => {
     stubFetch([{ body: fixture("delhivery", "public_delivered.json") }]);
