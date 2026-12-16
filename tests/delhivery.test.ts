@@ -34,6 +34,36 @@ describe("delhivery manifestation failed", () => {
   });
 });
 
+describe("delhivery waiting for pickup", () => {
+  // Real shape (Dec 2026): a manifested heavy parcel nobody has collected.
+  // The summary says WAITING_PICKUP, which used to read as picked_up because
+  // it contains "pickup".
+  it("reads WAITING_PICKUP as pending, not picked up", async () => {
+    const body = { statusCode: 200, data: [{
+      awb: "4923311000102", destination: "URUVAIYAR", productType: "Heavy", hqStatus: "Manifested",
+      status: { status: "WAITING_PICKUP", statusDateTime: "2026-12-15T19:51:42.813000", statusType: "UD", instructions: "Shipment details manifested" },
+      trackingStates: [{ label: "Pick up Pending", date: "", scanDateTime: "", scans: [
+        { scan: "Manifested", scanType: "UD", scanDateTime: "", scannedLocation: "Mumbai_Chinchpokli_C (Maharashtra)", scanNslRemark: "Order received for delivery" },
+      ] }],
+    }] };
+    stubFetch([{ body: JSON.stringify(body) }]);
+    const r = await delhivery.track("4923311000102");
+    expect(r.status).toBe("pending");
+    expect(r.events.map((e) => e.status)).toEqual(["pending", "pending"]);
+  });
+
+  it.each(["WAITING_FOR_PICKUP", "Waiting Pickup", "waiting for pickup"])("reads summary %j as pending", async (code) => {
+    const body = { statusCode: 200, data: [{
+      awb: "4923311000102", destination: "URUVAIYAR",
+      status: { status: code, statusDateTime: "2026-12-16T16:03:34", statusType: "UD" },
+      trackingStates: [],
+    }] };
+    stubFetch([{ body: JSON.stringify(body) }]);
+    const r = await delhivery.track("4923311000102");
+    expect(r.status).toBe("pending");
+  });
+});
+
 describe("delhivery parser", () => {
   it("parses the public feed (no token) into a delivered result", async () => {
     stubFetch([{ body: fixture("delhivery", "public_delivered.json") }]);
