@@ -94,9 +94,6 @@ const AWAITING_PICKUP = [
   "pickupexception",
   "pickupattempt",
   "notpickedup",
-  // Delhivery's summary status ("WAITING_PICKUP", grouped as "Pick up Pending").
-  "waitingpickup",
-  "waitingforpickup",
   "readytobepicked",
 ];
 
