@@ -63,7 +63,7 @@ function mapStatus(statusType: string | undefined, status: string | undefined): 
   // as "Pick up Pending"). Matched exactly here rather than in the shared
   // isAwaitingPickup(): generic "waiting for pickup" text elsewhere can mean
   // waiting for the consignee to collect at a branch.
-  if (/^waiting[_ ]?pickup$/.test(t.trim())) return "pending";
+  if (/^waiting[_ ]?(?:for[_ ]?)?pickup$/.test(t.trim())) return "pending";
   if (isAwaitingPickup(t)) return "pending";
   // "Manifested" is the seller creating the shipment; Delhivery's next state
   // is "Not Picked". It was read as picked_up, sending a false "picked up".

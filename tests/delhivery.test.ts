@@ -51,6 +51,17 @@ describe("delhivery waiting for pickup", () => {
     expect(r.status).toBe("pending");
     expect(r.events.map((e) => e.status)).toEqual(["pending", "pending"]);
   });
+
+  it.each(["WAITING_FOR_PICKUP", "Waiting Pickup", "waiting for pickup"])("reads summary %j as pending", async (code) => {
+    const body = { statusCode: 200, data: [{
+      awb: "4923311000102", destination: "URUVAIYAR",
+      status: { status: code, statusDateTime: "2026-12-16T16:03:34", statusType: "UD" },
+      trackingStates: [],
+    }] };
+    stubFetch([{ body: JSON.stringify(body) }]);
+    const r = await delhivery.track("4923311000102");
+    expect(r.status).toBe("pending");
+  });
 });
 
 describe("delhivery parser", () => {
