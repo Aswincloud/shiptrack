@@ -18,13 +18,15 @@ import { validTrackingNumber } from "./validate";
 //
 // That feed also only answers Indian ISP networks: from Cloudflare (where this
 // runs) every request times out with a 522, while from an Indian home
-// connection it answers in ~0.15s. So when TPC_RELAY_URL and TPC_RELAY_SECRET
-// are set, requests go through tpc-relay: a stdlib-only service on the
-// operator's home server (/opt/tpc-relay, systemd unit tpc-relay.service),
+// connection it answers in ~0.15s. So when TRACK_RELAY_URL and
+// TRACK_RELAY_SECRET are set (or their older TPC_RELAY_* spellings), requests
+// go through track-relay: a small service on the operator's home server
+// (/opt/track-relay, systemd unit track-relay.service, code in relay/),
 // exposed through the existing cloudflared tunnel at tpc-relay.aswincloud.com.
-// It serves only GET /track?podno=<consignment>, fetches only this feed, and
-// requires the shared secret in X-Relay-Secret. Without the relay configured,
-// the carrier calls TPC directly (works from Indian networks, e.g. local dev).
+// It serves only GET /track?podno=<consignment> for TPC (plus /dtdc/track for
+// DTDC), fetches only hardcoded upstreams, and requires the shared secret in
+// X-Relay-Secret. Without the relay configured, the carrier calls TPC
+// directly (works from Indian networks, e.g. local dev).
 //
 // Response (text/plain, CRLF line endings, newest scan first). Delivered
 // consignments may open with a free-text summary ("PON… is delivered at Pune
@@ -184,12 +186,16 @@ export const tpc: Carrier = {
     }
 
     const direct = `${FEED_URL}?podno=${encodeURIComponent(cleaned)}`;
-    const relay = opts?.tpcRelayUrl && opts.tpcRelaySecret ? opts.tpcRelayUrl.replace(/\/$/, "") : null;
+    // The relay is the general track-relay now (it also serves DTDC); the
+    // tpcRelay* option names are the pre-generalisation spellings.
+    const relayBase = opts?.relayUrl ?? opts?.tpcRelayUrl;
+    const relaySecret = opts?.relaySecret ?? opts?.tpcRelaySecret;
+    const relay = relayBase && relaySecret ? relayBase.replace(/\/$/, "") : null;
     const url = relay ? `${relay}/track?podno=${encodeURIComponent(cleaned)}` : direct;
     const res = await fetch(url, {
       method: "GET",
       headers: relay
-        ? { Accept: "text/plain, */*", "X-Relay-Secret": opts!.tpcRelaySecret! }
+        ? { Accept: "text/plain, */*", "X-Relay-Secret": relaySecret! }
         : { "User-Agent": UA, Accept: "text/plain, */*" },
       cache: "no-store",
     });

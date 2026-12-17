@@ -26,7 +26,10 @@ export interface AppEnv {
   MICROSOFT_CLIENT_SECRET?: string;
   MICROSOFT_TENANT_ID?: string;
   DELHIVERY_API_TOKEN?: string;
-  // TPC relay (see src/carriers/tpc.ts). Both set ⇒ TPC is fetched through it.
+  // General tracking relay (see relay/track-relay.py). Both set ⇒ TPC and
+  // DTDC are fetched through it. TPC_RELAY_* are the older spellings.
+  TRACK_RELAY_URL?: string;
+  TRACK_RELAY_SECRET?: string;
   TPC_RELAY_URL?: string;
   TPC_RELAY_SECRET?: string;
   // WhatsApp alerts (Meta Cloud API). All optional: unset ⇒ the feature is

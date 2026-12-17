@@ -9,6 +9,10 @@ const FORMATS: Record<string, { pattern: RegExp; upper?: boolean }> = {
   amazon: { pattern: /^[0-9]{10,18}$/ },
   bluedart: { pattern: /^[0-9]{6,20}$/ },
   delhivery: { pattern: /^[0-9]{8,20}$/ },
+  // DTDC AWBs mix letters and digits ("7X102384333", "C5000946201"). A letter
+  // is required so digit-only numbers are never auto-detected as DTDC - every
+  // DTDC lookup costs the relay a captcha solve.
+  dtdc: { pattern: /^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{8,12}$/, upper: true },
   ekart: { pattern: /^[A-Z]{2,6}[0-9]{6,14}$/, upper: true },
   franchexpress: { pattern: /^[A-Za-z0-9]{6,20}$/ },
   // 14 digits in every AWB seen so far; a little slack either side.

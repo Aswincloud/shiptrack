@@ -9,6 +9,7 @@ import { akr } from "./akr";
 import { shreemaruti } from "./shreemaruti";
 import { stcourier } from "./stcourier";
 import { tpc } from "./tpc";
+import { dtdc } from "./dtdc";
 
 export const carriers: Record<string, Carrier> = {
   [bluedart.id]: bluedart,
@@ -21,6 +22,7 @@ export const carriers: Record<string, Carrier> = {
   [franchexpress.id]: franchexpress,
   [akr.id]: akr,
   [shreemaruti.id]: shreemaruti,
+  [dtdc.id]: dtdc,
 };
 
 export function getCarrier(id: string): Carrier | undefined {

@@ -1,0 +1,4 @@
+# Only the DTDC route needs third-party packages (captcha decrypt + OCR);
+# the TPC route is stdlib-only and keeps working if these break.
+ddddocr
+cryptography
