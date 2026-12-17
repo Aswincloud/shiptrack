@@ -33,9 +33,13 @@ export interface TrackingResult {
 // the carrier modules stay free of any environment/Cloudflare coupling.
 export interface TrackOptions {
   delhiveryToken?: string;
-  // TPC's feed only answers Indian ISP networks, not Cloudflare. When set, the
-  // TPC carrier fetches through this relay (a small service on an Indian host,
-  // see the comment in tpc.ts) instead of calling TPC directly.
+  // The general tracking relay (relay/track-relay.py): a small service on an
+  // Indian host that fetches carriers which don't answer Cloudflare. TPC
+  // uses it for its India-only feed, DTDC for its captcha-gated tracking -
+  // see tpc.ts / dtdc.ts. The tpcRelay* names are the pre-generalisation
+  // spellings, kept so deployed secrets keep working.
+  relayUrl?: string;
+  relaySecret?: string;
   tpcRelayUrl?: string;
   tpcRelaySecret?: string;
 }
@@ -45,11 +49,15 @@ export interface TrackOptions {
 // carrier credential is added in one place.
 export function trackOptionsFromEnv(env: {
   DELHIVERY_API_TOKEN?: string;
+  TRACK_RELAY_URL?: string;
+  TRACK_RELAY_SECRET?: string;
   TPC_RELAY_URL?: string;
   TPC_RELAY_SECRET?: string;
 } | null | undefined): TrackOptions {
   return {
     delhiveryToken: env?.DELHIVERY_API_TOKEN,
+    relayUrl: env?.TRACK_RELAY_URL ?? env?.TPC_RELAY_URL,
+    relaySecret: env?.TRACK_RELAY_SECRET ?? env?.TPC_RELAY_SECRET,
     tpcRelayUrl: env?.TPC_RELAY_URL,
     tpcRelaySecret: env?.TPC_RELAY_SECRET,
   };

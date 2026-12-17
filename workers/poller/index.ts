@@ -29,6 +29,8 @@ interface Env {
   RESEND_FROM: string;
   APP_URL: string;
   DELHIVERY_API_TOKEN?: string;
+  TRACK_RELAY_URL?: string;
+  TRACK_RELAY_SECRET?: string;
   TPC_RELAY_URL?: string;
   TPC_RELAY_SECRET?: string;
   // WhatsApp alerts — optional; unset ⇒ never attempted.

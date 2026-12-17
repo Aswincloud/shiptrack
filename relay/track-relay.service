@@ -1,0 +1,19 @@
+[Unit]
+Description=Tracking relay for ShipTrack (shared secret -> TPC feed + DTDC tracking, India egress)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/track-relay.env
+ExecStart=/opt/track-relay/venv/bin/python /opt/track-relay/track-relay.py
+Restart=on-failure
+RestartSec=5s
+DynamicUser=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

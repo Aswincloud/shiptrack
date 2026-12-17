@@ -20,6 +20,10 @@ const CANDIDATES: { id: string; pattern: RegExp }[] = [
   { id: "akr", pattern: /^[A-Z][0-9]{6,7}$/i },
   // Letter prefix + digits: TPC consignment numbers (e.g. "CHE123456789").
   { id: "tpc", pattern: /^[A-Z]{2,5}[0-9]{4,15}$/i },
+  // DTDC AWBs: digit-letter-digits ("7X102384333") or a single letter then
+  // digits ("C5000946201"). Kept letter-bearing on purpose - a DTDC lookup
+  // costs the relay a captcha solve, so digit-only numbers never land here.
+  { id: "dtdc", pattern: /^(?:[0-9][A-Z][0-9]{6,10}|[A-Z][0-9]{7,11})$/i },
   // Digit-only shapes, most-specific length ranges first.
   { id: "amazon", pattern: /^[0-9]{10,18}$/ },
   // Delhivery reads the same public feed as delhivery.com's own tracking page,

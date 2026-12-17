@@ -19,7 +19,7 @@ Currently supports:
 - **Amazon Shipping** (India)
 - **Ekart** (India — Flipkart's courier)
 - **Shiprocket** (couriers shipped via Shiprocket)
-- **DTDC** (link only: opens DTDC's own tracking page, no live status or alerts yet)
+- **DTDC** (India, via the tracking relay — see below)
 
 More carriers coming — contributions welcome.
 
@@ -191,6 +191,39 @@ is always unset. TPC often records the same scan twice under different
 TPC also exposes `/TPCWebService/Track.ashx?client=&podno=&tpcpwd=`, gated by
 a corporate login issued by a TPC branch. Its response format is undocumented
 and it is not used.
+
+From Cloudflare the feed times out, so in production TPC is fetched through
+the tracking relay described under DTDC below (`/track?podno=…`).
+
+### DTDC
+
+No DTDC credentials, but DTDC cannot be tracked directly: its public
+tracking page is gated by a captcha whose token is single-use, so every
+lookup needs a fresh captcha solve, and DTDC answers Cloudflare slowly and
+unreliably. DTDC therefore goes through the **tracking relay**
+(`relay/track-relay.py` in this repo) — a small service on the operator's
+Indian home server, shared with TPC:
+
+1. ShipTrack calls `GET <relay>/dtdc/track?awb=<AWB>` with the shared secret
+   in `X-Relay-Secret`.
+2. The relay replays DTDC's own flow: fetch the (AES-256-GCM-encrypted)
+   captcha, decrypt it with the key DTDC ships in its page JS, OCR it with
+   [ddddocr](https://pypi.org/project/ddddocr/) (retrying with a fresh
+   captcha on failure), exchange it for a track token, and POST the
+   resulting payload to `dtdc.com/trackshipment`.
+3. The relay returns DTDC's server-rendered result page untouched; the
+   carrier parses the active state block (origin, destination, ETA when
+   published, and the scan timeline). An unknown AWB is DTDC's
+   "Shipment Details Not Found" page, reported as `not_found`.
+
+Set `TRACK_RELAY_URL` and `TRACK_RELAY_SECRET` (the older `TPC_RELAY_URL` /
+`TPC_RELAY_SECRET` spellings still work — production uses those, and it is
+the same service) on both the web and poller workers. Without them the DTDC
+carrier fails with `not_configured` and TPC falls back to a direct call.
+Relay install: `relay/track-relay.service` + `/etc/track-relay.env` holding
+`RELAY_SECRET` (≥32 chars, matching the worker secret), with a venv built
+from `relay/requirements.txt`. Every DTDC poll costs one captcha solve, so
+keep the usual 15–30 minute polling interval.
 
 ### Amazon Shipping
 

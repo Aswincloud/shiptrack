@@ -30,6 +30,12 @@ describe("detectCarriers", () => {
     expect(detectCarriers("PON7003911")).toContain("tpc");
   });
 
+  it("offers DTDC for letter-bearing AWBs but never for digit-only numbers", () => {
+    expect(detectCarriers("7X102384333")).toContain("dtdc");
+    expect(detectCarriers("C5000946201")).toContain("dtdc");
+    expect(detectCarriers("12345678901")).not.toContain("dtdc");
+  });
+
   it("offers digit-only carriers, Delhivery included, for a numeric id", () => {
     const got = detectCarriers("12345678901234");
     expect(got).toContain("amazon");
@@ -69,9 +75,20 @@ describe("trackOptionsFromEnv", () => {
     const { trackOptionsFromEnv } = await import("@/carriers/types");
     expect(trackOptionsFromEnv({ DELHIVERY_API_TOKEN: "d", TPC_RELAY_URL: "u", TPC_RELAY_SECRET: "s" })).toEqual({
       delhiveryToken: "d",
+      relayUrl: "u",
+      relaySecret: "s",
       tpcRelayUrl: "u",
       tpcRelaySecret: "s",
     });
-    expect(trackOptionsFromEnv(null)).toEqual({ delhiveryToken: undefined, tpcRelayUrl: undefined, tpcRelaySecret: undefined });
+    expect(
+      trackOptionsFromEnv({ TRACK_RELAY_URL: "g", TRACK_RELAY_SECRET: "h", TPC_RELAY_URL: "u", TPC_RELAY_SECRET: "s" }),
+    ).toEqual({ delhiveryToken: undefined, relayUrl: "g", relaySecret: "h", tpcRelayUrl: "u", tpcRelaySecret: "s" });
+    expect(trackOptionsFromEnv(null)).toEqual({
+      delhiveryToken: undefined,
+      relayUrl: undefined,
+      relaySecret: undefined,
+      tpcRelayUrl: undefined,
+      tpcRelaySecret: undefined,
+    });
   });
 });

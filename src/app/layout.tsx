@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     template: "%s · ShipTrack",
   },
   description:
-    "Track Blue Dart, Delhivery, Amazon Shipping, ST Courier, TPC, Franch Express, AKR Express, Shree Maruti and Shiprocket shipments for free. Paste a tracking or AWB number to see live status and scan history, or sign up for instant email alerts when your parcel moves. Open source, no ads, no signup required to track.",
+    "Track Blue Dart, Delhivery, Amazon Shipping, ST Courier, TPC, Franch Express, AKR Express, Shree Maruti, DTDC and Shiprocket shipments for free. Paste a tracking or AWB number to see live status and scan history, or sign up for instant email alerts when your parcel moves. Open source, no ads, no signup required to track.",
   keywords: [
     "courier tracking India",
     "AWB tracking India",
@@ -45,6 +45,8 @@ export const metadata: Metadata = {
     "AKR Express tracking",
     "AKR LR tracking",
     "Shree Maruti Courier tracking",
+    "DTDC tracking",
+    "DTDC courier tracking",
     "Shiprocket tracking",
     "courier email alerts",
     "open source courier tracker",
@@ -64,7 +66,7 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
     title: TITLE,
     description:
-      "Track Blue Dart, Delhivery, Amazon Shipping, ST Courier, TPC and Shiprocket shipments for free. Live status, full scan history, optional email alerts. Open source.",
+      "Track Blue Dart, Delhivery, Amazon Shipping, ST Courier, TPC, DTDC and Shiprocket shipments for free. Live status, full scan history, optional email alerts. Open source.",
     locale: "en_IN",
     // og:image comes from src/app/opengraph-image.png (1200×630) via the file
     // convention — an SVG here is refused by WhatsApp, Slack and X.
@@ -73,7 +75,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: TITLE,
     description:
-      "Track Blue Dart, Delhivery, Amazon Shipping, ST Courier, TPC and Shiprocket shipments for free. Live status, full scan history, optional email alerts.",
+      "Track Blue Dart, Delhivery, Amazon Shipping, ST Courier, TPC, DTDC and Shiprocket shipments for free. Live status, full scan history, optional email alerts.",
   },
   robots: {
     index: true,
