@@ -17,3 +17,4 @@ next-env.d.ts
 tsconfig.tsbuildinfo
 .secrets.json
 .secrets.poller.json
+__pycache__
