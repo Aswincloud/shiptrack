@@ -21,7 +21,7 @@ import {
 } from "@/lib/db";
 import { formatPhoneForDisplay, normalizePhone, sendOtp, whatsappOtpConfigured, WhatsAppError } from "@/lib/whatsapp";
 import { validTrackingNumber, normaliseTrackingNumber } from "@/carriers/validate";
-import { LIMITS, take } from "@/lib/rate-limit";
+import { LIMITS, clientIp, take } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -56,9 +56,9 @@ export async function POST(req: NextRequest) {
   if (!phone) return NextResponse.json({ error: "invalid_phone" }, { status: 400 });
 
   const now = Math.floor(Date.now() / 1000);
-  // Only cf-connecting-ip: Cloudflare sets it at the edge, unlike
-  // x-forwarded-for which the client controls.
-  const ip = req.headers.get("cf-connecting-ip") || "unknown";
+  // cf-connecting-ip only (never the client-controlled x-forwarded-for), with
+  // IPv6 reduced to its /64 so one connection is one subject.
+  const ip = clientIp(req);
   const ipKey = `guest:${ip}`;
   const dayAgo = now - 86400;
   // Per-IP limit first, so the "already watching" answer below can't be used

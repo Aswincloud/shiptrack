@@ -624,10 +624,27 @@ export async function updateWatchForUser(
   db: D1Database,
   id: string,
   userId: string,
-  patch: { label?: string | null; email?: string; pollIntervalSeconds?: number },
+  patch: {
+    label?: string | null;
+    email?: string;
+    pollIntervalSeconds?: number;
+    // Set when `email` is someone else's address: an in-flight watch goes back
+    // to 'pending' in the same statement that changes the address, so there is
+    // never a moment where the watch is active and pointed at an inbox that
+    // hasn't confirmed. Done as two statements, a poll landing between them
+    // would have mailed the new address. Completed/cancelled rows keep their
+    // status, as in setWatchPendingForUser().
+    parkUntilConfirmed?: boolean;
+  },
 ): Promise<boolean> {
   const fields: string[] = [];
   const values: (string | number | null)[] = [];
+  if (patch.parkUntilConfirmed) {
+    // SQLite evaluates every SET expression against the row as it was, so both
+    // CASEs see the old status.
+    fields.push("confirmed_at = CASE WHEN status IN ('pending','active') THEN NULL ELSE confirmed_at END");
+    fields.push("status = CASE WHEN status IN ('pending','active') THEN 'pending' ELSE status END");
+  }
   if (patch.label !== undefined) {
     fields.push("label = ?");
     values.push(patch.label);

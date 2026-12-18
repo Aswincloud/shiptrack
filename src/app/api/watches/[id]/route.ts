@@ -115,6 +115,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     label: parsed.data.label === undefined ? undefined : parsed.data.label,
     email: nextEmail,
     pollIntervalSeconds: parsed.data.pollIntervalSeconds,
+    // Park it in the same write as the address change (see updateWatchForUser).
+    parkUntilConfirmed: needsConfirmation,
   });
   if (!ok) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
@@ -127,6 +129,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     return NextResponse.json({ status: "ok", pendingConfirmation: false });
   }
 
+  // Already parked by the update above when in flight; this reports whether it
+  // was (it matches the same rows), so a finished watch skips the email.
   const parked = await setWatchPendingForUser(env.DB, id, sess.userId);
   if (!parked) {
     // Watch is completed or cancelled — nothing is going to be mailed from it,
