@@ -85,13 +85,13 @@ const QA: { q: string; a: React.ReactNode; aText: string }[] = [
     q: "How do I stop getting alerts?",
     a: (
       <>
-        Every alert email has a one-click unsubscribe link. You can also
+        Every alert email has an unsubscribe link. You can also
         cancel a watch from the dashboard, or delete your account by emailing{" "}
         <a href="mailto:aswin@aswincloud.com">aswin@aswincloud.com</a>.
       </>
     ),
     aText:
-      "Every alert email has a one-click unsubscribe link. You can also cancel a watch from the dashboard, or delete your account by emailing aswin@aswincloud.com.",
+      "Every alert email has an unsubscribe link. You can also cancel a watch from the dashboard, or delete your account by emailing aswin@aswincloud.com.",
   },
   {
     q: "Where does the tracking data come from?",

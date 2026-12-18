@@ -1,5 +1,6 @@
 import { formatEta, formatEventTime } from "./dates";
 import { displayStatus } from "./status";
+import { carrierName } from "../carriers/names";
 export interface EmailEnv {
   RESEND_API_KEY: string;
   RESEND_FROM: string;
@@ -11,6 +12,30 @@ export interface SendArgs {
   subject: string;
   html: string;
   text?: string;
+  // The message's own "stop these alerts" URL. When set, it is also sent as
+  // List-Unsubscribe headers, so Gmail, Apple Mail and others show their own
+  // unsubscribe button next to the sender — people reach for that (or for
+  // "report spam") far sooner than for a footer link.
+  unsubscribeUrl?: string;
+}
+
+/**
+ * RFC 2369 / RFC 8058 headers for a one-click unsubscribe. The mail client
+ * POSTs "List-Unsubscribe=One-Click" to the URL, which is why
+ * /api/watches/unsubscribe acts on POST and only shows a button on GET.
+ * Returns undefined for anything but an https URL: one-click requires HTTPS,
+ * and a value with a stray ">" or line break must never reach a mail header.
+ */
+export function listUnsubscribeHeaders(url: string | undefined): Record<string, string> | undefined {
+  if (!url || !url.startsWith("https://")) return undefined;
+  for (const ch of url) {
+    const code = ch.charCodeAt(0);
+    if (code <= 0x20 || code >= 0x7f || ch === "<" || ch === ">" || ch === ",") return undefined;
+  }
+  return {
+    "List-Unsubscribe": `<${url}>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  };
 }
 
 export async function sendEmail(env: EmailEnv, args: SendArgs): Promise<void> {
@@ -26,6 +51,7 @@ export async function sendEmail(env: EmailEnv, args: SendArgs): Promise<void> {
       subject: args.subject,
       html: args.html,
       text: args.text,
+      headers: listUnsubscribeHeaders(args.unsubscribeUrl),
     }),
   });
   if (!res.ok) {
@@ -180,7 +206,7 @@ function shipmentCard(args: {
     <tr><td style="padding:14px 18px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         <tr><td style="padding:2px 0;color:#94a3b8;font-size:13px;">Carrier</td><td style="padding:2px 0;color:#0f172a;font-size:13px;font-weight:600;text-align:right;">${escapeHtml(
-          titleCase(args.carrier),
+          carrierName(args.carrier),
         )}</td></tr>
         <tr><td style="padding:2px 0;color:#94a3b8;font-size:13px;">Tracking #</td><td style="padding:2px 0;color:#0f172a;font-size:13px;font-weight:600;text-align:right;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">${escapeHtml(
           args.trackingNumber,
@@ -233,7 +259,7 @@ export function statusChangeEmail(args: {
   timestamp?: string;
   estimatedDelivery?: string | null;
   unsubscribeUrl: string;
-}): { subject: string; html: string; text: string } {
+}): { subject: string; html: string; text: string; unsubscribeUrl: string } {
   const ref = args.label ?? args.trackingNumber;
   // The label comes from this scan's wording ("Label created", "Arrived at
   // hub"), so the subject says what the carrier said, not a generic stage.
@@ -268,7 +294,7 @@ export function statusChangeEmail(args: {
   const etaLine = formatEta(args.estimatedDelivery);
   const eta = etaLine ? `\nExpected delivery: ${etaLine}` : "";
   const text = `${label}: ${args.description}${meta ? ` (${meta})` : ""}${eta}\nUnsubscribe: ${args.unsubscribeUrl}`;
-  return { subject, html, text };
+  return { subject, html, text, unsubscribeUrl: args.unsubscribeUrl };
 }
 
 export function otpEmail(args: { code: string; ttlMinutes: number }): {
@@ -303,7 +329,7 @@ export function watchCreatedEmail(args: {
   label?: string | null;
   currentStatus?: string;
   unsubscribeUrl: string;
-}): { subject: string; html: string; text: string } {
+}): { subject: string; html: string; text: string; unsubscribeUrl: string } {
   const ref = args.label ? `${args.label} (${args.trackingNumber})` : args.trackingNumber;
   const subject = `Now watching ${ref}`;
   const statusLine = args.currentStatus
@@ -323,8 +349,8 @@ export function watchCreatedEmail(args: {
       </p>
     `,
   });
-  const text = `Now watching ${args.carrier} ${args.trackingNumber}. We'll email you on status changes. Stop: ${args.unsubscribeUrl}`;
-  return { subject, html, text };
+  const text = `Now watching ${carrierName(args.carrier)} ${args.trackingNumber}. We'll email you on status changes. Stop: ${args.unsubscribeUrl}`;
+  return { subject, html, text, unsubscribeUrl: args.unsubscribeUrl };
 }
 
 // Sent once when the poller gives up on a watch that never produced a scan.
@@ -342,13 +368,13 @@ export function watchExpiredEmail(args: {
     heading: "We stopped watching this shipment",
     accent: "#d97706",
     bodyHtml: `
-      <p style="margin:0 0 14px;">${escapeHtml(titleCase(args.carrier))} hasn't reported a single scan for this shipment in ${args.days} days, so we've stopped checking it. This usually means the tracking number was mistyped or the shipment was never booked.</p>
+      <p style="margin:0 0 14px;">${escapeHtml(carrierName(args.carrier))} hasn't reported a single scan for this shipment in ${args.days} days, so we've stopped checking it. This usually means the tracking number was mistyped or the shipment was never booked.</p>
       ${shipmentCard(args)}
       <p style="margin:0 0 18px;color:#94a3b8;font-size:13px;">If the parcel is real, double-check the number with the sender and add it again from your dashboard.</p>
       ${button(`${args.appUrl}/dashboard`, "Open dashboard")}
     `,
   });
-  const text = `We stopped watching ${args.carrier} ${args.trackingNumber}: no scans in ${args.days} days. If the parcel is real, check the number and add it again at ${args.appUrl}/dashboard`;
+  const text = `We stopped watching ${carrierName(args.carrier)} ${args.trackingNumber}: no scans in ${args.days} days. If the parcel is real, check the number and add it again at ${args.appUrl}/dashboard`;
   return { subject, html, text };
 }
 
@@ -466,10 +492,6 @@ export function emailChangeConfirmEmail(args: {
 }
 
 // "stcourier" -> "Stcourier"; only for carrier ids without a registry name.
-function titleCase(s: string): string {
-  return s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
 function escapeHtml(s: string): string {
   return s
     .replace(/&/g, "&amp;")

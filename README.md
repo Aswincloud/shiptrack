@@ -30,7 +30,7 @@ Most courier tracking lives behind paid SaaS aggregators. ShipTrack is a tiny, s
 ## Quick start
 
 ```bash
-git clone https://github.com/aswin/shiptrack
+git clone https://github.com/Aswincloud/shiptrack
 cd shiptrack
 npm install
 cp .env.example .env.local
@@ -315,7 +315,7 @@ registered one of three ways:
    when the number appears. See [Guest watch requests](#guest-watch-requests).
 3. **`ADMIN_TOKEN` curl.** The operator's own flow, below.
 
-When a watch is active, a scheduled worker polls every 15 minutes, diffs the latest event, and emails the configured address via Resend on any change. Every alert email has a one-click unsubscribe link.
+When a watch is active, a scheduled worker polls every 15 minutes, diffs the latest event, and emails the configured address via Resend on any change. Every alert email has an unsubscribe link: opening it shows a "Stop alerts" button (a plain GET never cancels anything, so a mail scanner fetching the link can't end someone's alerts), and the same URL is sent as `List-Unsubscribe` / `List-Unsubscribe-Post` headers so mail clients can offer their own one-click unsubscribe button.
 
 ### Guest watch requests
 
@@ -409,7 +409,7 @@ curl -X POST https://<your-domain>/api/watches \
     "label": "Mom’s package"
   }'
 
-# Cancel — open the unsubscribe link from any alert email, OR:
+# Cancel — open the unsubscribe link from any alert email and press "Stop alerts", OR:
 wrangler d1 execute shiptrack --remote \
   --command "UPDATE watches SET status='cancelled' WHERE id='<watch-id>'"
 ```
