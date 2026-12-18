@@ -7,6 +7,7 @@ import type { ClientWatch } from "./types";
 import { th, td, trStyle } from "./tableStyles";
 import { formatEta } from "@/lib/dates";
 import { displayStatus } from "@/lib/status";
+import { carrierName } from "@/carriers/names";
 
 // Delivered/returned watches are auto-removed this long after completion.
 const PURGE_GRACE_DAYS = 7;
@@ -135,13 +136,13 @@ function WatchRow({
       <tr style={trStyle}>
         <td style={td}>
           <code style={{ fontSize: 13 }}>{w.trackingNumber}</code>
-          <div style={{ color: "var(--muted)", fontSize: 12 }}>{w.carrier}</div>
+          <div style={{ color: "var(--muted)", fontSize: 12 }}>{carrierName(w.carrier)}</div>
         </td>
         <td style={td} data-label="Label">
-          <input value={label} onChange={(e) => setLabel(e.target.value)} style={{ ...inputStyle, padding: "6px 8px", fontSize: 13, width: "100%", minWidth: 0 }} />
+          <input value={label} onChange={(e) => setLabel(e.target.value)} aria-label="Label" maxLength={80} style={{ ...inputStyle, padding: "6px 8px", fontSize: 13, width: "100%", minWidth: 0 }} />
         </td>
         <td style={td} data-label="Email">
-          <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" style={{ ...inputStyle, padding: "6px 8px", fontSize: 13, width: "100%", minWidth: 0 }} />
+          <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" aria-label="Notify email" style={{ ...inputStyle, padding: "6px 8px", fontSize: 13, width: "100%", minWidth: 0 }} />
         </td>
         <td style={td} data-label="Status">
           <em style={{ color: "var(--muted)", fontSize: 12 }}>Editing…</em>
@@ -179,7 +180,7 @@ function WatchRow({
     <tr style={trStyle}>
       <td style={td}>
         <code style={{ fontSize: 13 }}>{w.trackingNumber}</code>
-        <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 2, textTransform: "capitalize" }}>{w.carrier}</div>
+        <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 2 }}>{carrierName(w.carrier)}</div>
       </td>
       <td style={td} data-label="Label">{w.label ?? <span style={{ color: "var(--muted-soft)" }}>—</span>}</td>
       <td style={td} data-label="Email"><span style={{ color: "var(--muted)" }}>{w.email}</span></td>

@@ -4,22 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { buttonGhostStyle, cardStyle, statusPillStyle } from "../../styles";
 import { displayStatus } from "@/lib/status";
+import { carrierName } from "@/carriers/names";
 import { formatPhoneForDisplay } from "@/lib/whatsapp";
 import type { AdminWatchRequest } from "./types";
 import { th, td } from "./tableStyles";
-
-const CARRIER_LABELS: Record<string, string> = {
-  bluedart: "Blue Dart",
-  shiprocket: "Shiprocket",
-  delhivery: "Delhivery",
-  stcourier: "ST Courier",
-  tpc: "Professional Couriers",
-  amazon: "Amazon Shipping",
-  ekart: "Ekart (Flipkart)",
-  franchexpress: "Franch Express",
-  akr: "AKR Express",
-  shreemaruti: "Shree Maruti Courier",
-};
 
 // How a watch request is doing, in the operator's terms rather than the
 // database's: "pending" means the visitor hasn't clicked their link (email)
@@ -220,7 +208,7 @@ function RequestsTable({
                       {r.tracking_number}
                     </Link>
                     <div style={{ color: "var(--muted)", fontSize: 12 }}>
-                      {CARRIER_LABELS[r.carrier] ?? r.carrier}
+                      {carrierName(r.carrier)}
                       {r.label ? ` · ${r.label}` : ""}
                     </div>
                   </td>

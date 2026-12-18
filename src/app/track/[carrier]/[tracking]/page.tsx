@@ -133,7 +133,7 @@ export default async function PublicTrackPage({ params }: { params: Promise<Para
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
               <div>
                 <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 500, marginBottom: 4 }}>
-                  {result.carrier.toUpperCase()} · WAYBILL
+                  {carrier.name.toUpperCase()} · WAYBILL
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ fontFamily: "ui-monospace, monospace", fontSize: 18, fontWeight: 600 }}>
