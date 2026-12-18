@@ -267,6 +267,10 @@ export function statusChangeEmail(args: {
   const subject = `${ref}: ${label}`;
   const meta = [formatEventTime(args.timestamp), args.location].filter(Boolean).join(" · ");
   const { fg } = statusColors(args.newStatus);
+  // The main button opens this shipment's public tracking page, which needs no
+  // account. It used to open the dashboard, a sign-in wall for everyone who
+  // asked for alerts as a guest. Both parts are format-checked ids, encoded anyway.
+  const trackUrl = `${APP_URL}/track/${encodeURIComponent(args.carrier)}/${encodeURIComponent(args.trackingNumber)}`;
 
   const html = shell({
     preheader: `${label} — ${args.description}`,
@@ -285,15 +289,17 @@ export function statusChangeEmail(args: {
           ${meta ? `<div style="color:#94a3b8;font-size:13px;margin-top:4px;">${escapeHtml(meta)}</div>` : ""}
         </td></tr>
       </table>
-      <p style="margin:22px 0 0;">${button(`${APP_URL}/dashboard`, "View all shipments")}</p>
+      <p style="margin:22px 0 0;">${button(trackUrl, "View full tracking")}</p>
       <p style="margin:18px 0 0;color:#94a3b8;font-size:12px;">
+        <a href="${APP_URL}/dashboard" style="color:#94a3b8;text-decoration:underline;">All your shipments</a>
+        &nbsp;·&nbsp;
         <a href="${args.unsubscribeUrl}" style="color:#94a3b8;text-decoration:underline;">Stop alerts for this shipment</a>
       </p>
     `,
   });
   const etaLine = formatEta(args.estimatedDelivery);
   const eta = etaLine ? `\nExpected delivery: ${etaLine}` : "";
-  const text = `${label}: ${args.description}${meta ? ` (${meta})` : ""}${eta}\nUnsubscribe: ${args.unsubscribeUrl}`;
+  const text = `${label}: ${args.description}${meta ? ` (${meta})` : ""}${eta}\nTrack: ${trackUrl}\nUnsubscribe: ${args.unsubscribeUrl}`;
   return { subject, html, text, unsubscribeUrl: args.unsubscribeUrl };
 }
 

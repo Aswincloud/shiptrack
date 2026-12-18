@@ -154,6 +154,9 @@ describe("List-Unsubscribe headers", () => {
     // Carrier shown by its real name, not a title-cased id ("Stcourier").
     expect(alert.html).toContain("ST Courier");
     expect(alert.html).not.toContain("Stcourier");
+    // The button goes to the public tracking page, which a guest can open.
+    expect(alert.html).toContain('href="https://shiptrack.aswincloud.com/track/stcourier/12345678901"');
+    expect(alert.text).toContain("Track: https://shiptrack.aswincloud.com/track/stcourier/12345678901");
     const created = watchCreatedEmail({ appUrl: "https://shiptrack.test", carrier: "tpc", trackingNumber: "PON7003911", unsubscribeUrl });
     expect(created.unsubscribeUrl).toBe(unsubscribeUrl);
     expect(created.text).toContain("The Professional Couriers PON7003911");
