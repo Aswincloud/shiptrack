@@ -29,6 +29,10 @@ export const LIMITS = {
   // per-visitor share one client could spend all of it and lock everyone else
   // out of asking for alerts until the hour rolled over.
   guestWatchPerIp: { max: 10, windowSec: 60 * 60 },
+  // Public lookups of a carrier whose every lookup costs the operator
+  // something (see lib/track-limit.ts). Generous for a person checking their
+  // parcels; far below what a script walking tracking numbers would want.
+  costlyLookupPerIp: { max: 20, windowSec: 60 * 60 },
 } satisfies Record<string, Limit>;
 
 /** Events for `key` in the current window. */
@@ -97,7 +101,12 @@ export async function takeAll(db: D1Database, limits: [key: string, limit: Limit
  * closest thing IPv6 has to "one connection". IPv4 is returned unchanged.
  */
 export function clientIp(req: NextRequest | Request): string {
-  const ip = (req.headers.get("cf-connecting-ip") || "").trim().toLowerCase();
+  return clientIpFromHeaders(req.headers);
+}
+
+/** clientIp() for callers that hold only the headers (server components). */
+export function clientIpFromHeaders(headers: { get(name: string): string | null }): string {
+  const ip = (headers.get("cf-connecting-ip") || "").trim().toLowerCase();
   if (!ip) return "unknown";
   return ipv6Prefix64(ip) ?? ip;
 }

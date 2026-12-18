@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { getCarrier } from "@/carriers/registry";
 import { CarrierError, trackOptionsFromEnv, type TrackingResult } from "@/carriers/types";
 import { getEnvAsync } from "@/lib/env";
+import { clientIpFromHeaders } from "@/lib/rate-limit";
+import { allowPublicLookup, LOOKUP_LIMITED_MESSAGE } from "@/lib/track-limit";
 import { displayStatus } from "@/lib/status";
 import { Timeline } from "@/app/components/Timeline";
 import { ResultMeta } from "@/app/components/ResultMeta";
@@ -27,6 +30,11 @@ const lookup = cache(
     const carrier = getCarrier(carrierId);
     if (!carrier) return { result: null, error: "unknown_carrier" };
     const env = await getEnvAsync();
+    // Same per-visitor cap as the track API for carriers whose lookups are
+    // costly; cache() above means the metadata and the page spend it once.
+    if (!(await allowPublicLookup(env?.DB, carrierId, tracking, clientIpFromHeaders(await headers())))) {
+      return { result: null, error: "rate_limited" };
+    }
     try {
       return { result: await carrier.track(tracking, trackOptionsFromEnv(env)), error: null };
     } catch (err) {
@@ -99,7 +107,9 @@ export default async function PublicTrackPage({ params }: { params: Promise<Para
     ? null
     : error === "not_found"
       ? "No tracking information found for this shipment."
-      : "Couldn't load tracking right now. Try again shortly.";
+      : error === "rate_limited"
+        ? LOOKUP_LIMITED_MESSAGE
+        : "Couldn't load tracking right now. Try again shortly.";
 
   return (
     <Shell>
