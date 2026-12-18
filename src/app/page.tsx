@@ -503,7 +503,7 @@ function NotifyForm({
         // that inbox clicks the confirmation link.
         setStatus({
           kind: "ok",
-          msg: `Confirmation sent to ${email}. Alerts start once that link is clicked.`,
+          msg: `Confirmation sent to ${email}. Alerts start once it is confirmed from that email.`,
         });
         setLabel("");
       } else {

@@ -344,7 +344,7 @@ function successMessage(body: { status?: string; duplicate?: boolean }, email: s
   }
   return body.duplicate
     ? `We already emailed ${email} a confirmation link for this shipment — check your inbox or spam folder.`
-    : `Almost there: check ${email} for a confirmation link. Alerts start once you click it.`;
+    : `Almost there: check ${email} for a confirmation link. Open it and press “Turn on alerts” to start.`;
 }
 
 function waErrorText(error: string | undefined, j: { retryAfter?: number; attemptsLeft?: number }): string {
