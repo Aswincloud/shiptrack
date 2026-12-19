@@ -8,9 +8,10 @@ from Indian ISP networks, while ShipTrack itself runs on Cloudflare. This
 relay makes those upstream requests from here and passes the upstream body
 straight back. It is deliberately NOT a general proxy:
 
-  - two carriers, hardcoded upstreams; only the tracking number varies:
+  - three carriers, hardcoded upstreams; only the tracking number varies:
         GET /tpc/track?podno=<consignment>   (legacy alias: GET /track?podno=)
         GET /dtdc/track?awb=<AWB>
+        GET /indiapost/track?article=<ARTICLE>
   - every route except /healthz must carry X-Relay-Secret equal to the
     configured secret (compared in constant time), otherwise 401
   - tracking numbers must match the same format checks the ShipTrack
@@ -32,6 +33,26 @@ page JS (the browser needs it to render the image); the relay decrypts it
 the same way and OCRs it with ddddocr, retrying with a fresh captcha when
 validation fails (a token is single-use, so every lookup solves afresh).
 The result HTML is passed back untouched; parsing lives in ShipTrack.
+
+India Post: indiapost.gov.in is a Next.js app whose tracking is a server
+action (trackArticleWithCaptcha) gated by an image captcha from
+app.indiapost.gov.in/becaptcha. The relay replays the browser's flow:
+    GET  /                                     -> session cookies
+    action getTrackingToken                    -> short-lived track token
+    GET  becaptcha/captcha_generator?captcha_type=image
+                                               -> {captcha_id1, content}
+    action trackArticleWithCaptcha(token, article, {captchaId, answer})
+                                               -> structured JSON
+The captcha is OCR'd with ddddocr, retrying with a fresh captcha on
+captcha_failed (the answer is case-preserved - the check is case-sensitive
+in practice). Unlike DTDC/TPC the upstream already returns clean JSON
+(booking_details + tracking_details, newest first), so the relay passes
+that JSON object back; mapping to ShipTrack events lives in
+src/carriers/indiapost.ts. The server-action IDs are Next.js build hashes
+that change on every India Post redeploy, so they are discovered from the
+site's JS chunks (cached in-process) with the constants below as fallback.
+An unknown article returns success with null booking/tracking details -
+ShipTrack reports that as not_found.
 
 Runs on 127.0.0.1:8101 (localhost only). Public exposure is via the existing
 cloudflared tunnel: tpc-relay.aswincloud.com -> http://localhost:8101 (the
@@ -71,6 +92,16 @@ UPSTREAM_TIMEOUT = 20          # seconds, per upstream step
 MAX_UPSTREAM = 2 * 1024 * 1024  # TPC feeds are KBs; DTDC result pages ~250KB
 UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+
+ARTICLE_RE = re.compile(r"^[A-Z]{2}[0-9]{9}[A-Z]{2}\Z")
+
+INDIAPOST_BASE = "https://www.indiapost.gov.in"
+INDIAPOST_CAPTCHA_URL = "https://app.indiapost.gov.in/becaptcha/captcha_generator?captcha_type=image"
+# Next.js server-action IDs as of Dec 2026; _indiapost_action_ids() refreshes
+# them from the live JS chunks and only falls back to these.
+INDIAPOST_ACTION_TOKEN = "00b4f44fd7cd8e5a9d969100904e4880581555ea21"
+INDIAPOST_ACTION_TRACK = "70bc3136e27b6f2d8159c7da34c65ac761901c1b12"
+INDIAPOST_MAX_CAPTCHA_ATTEMPTS = 5
 
 PODNO_RE = re.compile(r"^[A-Z0-9]{6,20}\Z")
 AWB_RE = re.compile(r"^[A-Z0-9]{8,12}\Z")
@@ -260,6 +291,171 @@ def fetch_dtdc(awb: str):
     return status, body, ctype or "text/html; charset=utf-8"
 
 
+# --- India Post -----------------------------------------------------------
+
+_action_ids = None
+_action_ids_lock = threading.Lock()
+
+
+def _indiapost_action_ids(opener):
+    """Server-action IDs for getTrackingToken / trackArticleWithCaptcha.
+
+    These are Next.js build hashes: they change whenever India Post
+    redeploys, so scrape them from the site's JS chunks (looking for the
+    createServerReference calls by export name) and cache them for the
+    life of the process. Falls back to the hardcoded constants.
+    """
+    global _action_ids
+    with _action_ids_lock:
+        if _action_ids:
+            return _action_ids
+        ids = {"token": INDIAPOST_ACTION_TOKEN, "track": INDIAPOST_ACTION_TRACK}
+        try:
+            with opener.open(
+                urllib.request.Request(INDIAPOST_BASE + "/", headers={"User-Agent": UA}),
+                timeout=UPSTREAM_TIMEOUT,
+            ) as r:
+                home = r.read(MAX_UPSTREAM).decode("utf-8", "ignore")
+            chunks = sorted(set(re.findall(r"/_next/static/chunks/[^\"']+\.js", home)))
+            wanted = {
+                "token": re.compile(r'"([0-9a-f]{32,})"[^;]{0,120}?"getTrackingToken"'),
+                "track": re.compile(r'"([0-9a-f]{32,})"[^;]{0,120}?"trackArticleWithCaptcha"'),
+            }
+            found = set()
+            for chunk in chunks:
+                if len(found) == len(wanted):
+                    break
+                try:
+                    with opener.open(
+                        urllib.request.Request(
+                            INDIAPOST_BASE + chunk,
+                            headers={"User-Agent": UA, "Referer": INDIAPOST_BASE + "/"},
+                        ),
+                        timeout=UPSTREAM_TIMEOUT,
+                    ) as r:
+                        js = r.read(MAX_UPSTREAM).decode("utf-8", "ignore")
+                except Exception:
+                    continue
+                for key, pattern in wanted.items():
+                    m = pattern.search(js)
+                    if m:
+                        ids[key] = m.group(1)
+                        found.add(key)
+            log.info("indiapost action ids: token=%s track=%s", ids["token"][:8], ids["track"][:8])
+        except Exception as e:
+            log.warning("indiapost action id discovery failed (%s); using fallbacks", e)
+        _action_ids = ids
+        return ids
+
+
+def _indiapost_action(opener, action_id, args):
+    headers = {
+        "User-Agent": UA,
+        "Next-Action": action_id,
+        "RSC": "1",
+        "Next-Router-State-Tree": (
+            "%5B%22%22%2C%7B%22children%22%3A%5B%22__DEFAULT__%22%2C%7B%7D%5D%7D"
+            "%2Cnull%2Cnull%2Ctrue%5D"
+        ),
+        "Content-Type": "text/plain;charset=UTF-8",
+        "Referer": INDIAPOST_BASE + "/",
+    }
+    req = urllib.request.Request(
+        INDIAPOST_BASE + "/",
+        data=json.dumps(args).encode(),
+        headers=headers,
+        method="POST",
+    )
+    with opener.open(req, timeout=UPSTREAM_TIMEOUT) as r:
+        return r.read(MAX_UPSTREAM).decode("utf-8", "ignore")
+
+
+def _flight_chunk(text, index):
+    """Pull one `N:{...}` / `N:"..."` value out of an RSC flight response."""
+    m = re.search(rf"^{index}:(\{{.*\}}|\"[^\"]*\")$", text, re.M)
+    if not m:
+        return None
+    try:
+        return json.loads(m.group(1))
+    except Exception:
+        return None
+
+
+def fetch_indiapost(article: str):
+    """Solve India Post's captcha and return its tracking JSON object."""
+    try:
+        get_ocr()
+    except Exception as e:
+        log.error("indiapost dependencies unavailable: %s", e)
+        raise UpstreamError(503, "indiapost relay not configured\n")
+
+    opener = urllib.request.build_opener(
+        urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
+    )
+    try:
+        # Session cookies first; the odd 502 from India Post's WAF is
+        # transient, so retry the token step a few times.
+        token = None
+        ids = None
+        for _ in range(3):
+            try:
+                with opener.open(
+                    urllib.request.Request(INDIAPOST_BASE + "/", headers={"User-Agent": UA}),
+                    timeout=UPSTREAM_TIMEOUT,
+                ) as r:
+                    r.read(MAX_UPSTREAM)
+                if ids is None:
+                    ids = _indiapost_action_ids(opener)
+                token = _flight_chunk(_indiapost_action(opener, ids["token"], []), 1)
+                if isinstance(token, str) and token:
+                    break
+            except Exception as e:
+                log.warning("indiapost token attempt failed for %s: %s", article, e)
+                token = None
+        if not token:
+            raise UpstreamError(504, "indiapost unreachable\n")
+
+        for attempt in range(1, INDIAPOST_MAX_CAPTCHA_ATTEMPTS + 1):
+            req = urllib.request.Request(INDIAPOST_CAPTCHA_URL, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=UPSTREAM_TIMEOUT) as r:
+                cap = json.load(r)
+            png = base64.b64decode(cap["content"].split(",", 1)[1])
+            guess = ocr_captcha(png)
+            if not guess:
+                continue
+            text = _indiapost_action(
+                opener,
+                ids["track"],
+                [token, article, {"captchaId": cap["captcha_id1"], "answer": guess}],
+            )
+            result = _flight_chunk(text, 1)
+            if not isinstance(result, dict):
+                log.warning("indiapost unparsed response for %s on attempt %d", article, attempt)
+                continue
+            if result.get("success") and isinstance(result.get("data"), dict):
+                log.info("indiapost captcha solved for %s on attempt %d", article, attempt)
+                body = json.dumps(result["data"]).encode()
+                return 200, body, "application/json; charset=utf-8"
+            error = result.get("error") or ""
+            log.info("indiapost attempt %d for %s rejected: %s", attempt, article, error or result.get("message"))
+            if error == "session_expired":
+                # Refresh the token once and keep solving with the new one.
+                token = _flight_chunk(_indiapost_action(opener, ids["token"], []), 1)
+                if not isinstance(token, str) or not token:
+                    raise UpstreamError(504, "indiapost unreachable\n")
+            elif error not in ("captcha_failed", "captcha_required"):
+                raise UpstreamError(502, "indiapost tracking request refused\n")
+        raise UpstreamError(502, "indiapost captcha could not be solved\n")
+    except UpstreamError:
+        raise
+    except urllib.error.HTTPError as e:
+        log.warning("indiapost upstream HTTP %s for %s", e.code, article)
+        raise UpstreamError(502, f"upstream http {e.code}\n")
+    except Exception as e:
+        log.warning("indiapost upstream error for %s: %s", article, e)
+        raise UpstreamError(504, "upstream unreachable\n")
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "track-relay"
     sys_version = ""
@@ -284,14 +480,19 @@ class Handler(BaseHTTPRequestHandler):
         url = urllib.parse.urlsplit(self.path)
         if url.path == "/healthz":
             return self._send(200, "ok\n")
-        if url.path not in ("/track", "/tpc/track", "/dtdc/track"):
+        if url.path not in ("/track", "/tpc/track", "/dtdc/track", "/indiapost/track"):
             return self._send(404, "not found\n")
         if not self._authorised():
             return self._send(401, "unauthorized\n")
 
         query = urllib.parse.parse_qs(url.query)
         try:
-            if url.path == "/dtdc/track":
+            if url.path == "/indiapost/track":
+                article = (query.get("article") or [""])[0].strip().upper()
+                if not ARTICLE_RE.match(article) or article.startswith("WT"):
+                    return self._send(400, "bad article\n")
+                status, body, ctype = fetch_indiapost(article)
+            elif url.path == "/dtdc/track":
                 awb = (query.get("awb") or [""])[0].strip().upper()
                 if not AWB_RE.match(awb):
                     return self._send(400, "bad awb\n")

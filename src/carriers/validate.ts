@@ -15,6 +15,11 @@ const FORMATS: Record<string, { pattern: RegExp; upper?: boolean }> = {
   dtdc: { pattern: /^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{8,12}$/, upper: true },
   ekart: { pattern: /^[A-Z]{2,6}[0-9]{6,14}$/, upper: true },
   franchexpress: { pattern: /^[A-Za-z0-9]{6,20}$/ },
+  // India Post S10 articles ("SH501530581IN"). IN suffix only, on purpose:
+  // every lookup costs the relay a captcha solve, so foreign postal IDs are
+  // never auto-tried against India Post. WT…IN is rejected by India Post
+  // itself, so it is excluded here too.
+  indiapost: { pattern: /^(?!WT)[A-Z]{2}[0-9]{9}IN$/, upper: true },
   // 14 digits in every AWB seen so far; a little slack either side.
   shreemaruti: { pattern: /^[0-9]{12,16}$/ },
   shiprocket: { pattern: /^[A-Za-z0-9-]{6,30}$/ },

@@ -20,6 +20,7 @@ Currently supports:
 - **Ekart** (India — Flipkart's courier)
 - **Shiprocket** (couriers shipped via Shiprocket)
 - **DTDC** (India, via the tracking relay — see below)
+- **India Post** (India, via the tracking relay — see below)
 
 More carriers coming — contributions welcome.
 
@@ -224,6 +225,21 @@ Relay install: `relay/track-relay.service` + `/etc/track-relay.env` holding
 `RELAY_SECRET` (≥32 chars, matching the worker secret), with a venv built
 from `relay/requirements.txt`. Every DTDC poll costs one captcha solve, so
 keep the usual 15–30 minute polling interval.
+
+### India Post
+
+India Post also goes through the tracking relay above
+(`/indiapost/track?article=…`): its site's tracking is a captcha-gated
+Next.js server action on a host that answers Cloudflare with 502s. The
+relay replays the flow (session → `getTrackingToken` → becaptcha image
+OCR → `trackArticleWithCaptcha`, discovering the server-action IDs from
+the site's JS chunks since they change on every redeploy) and returns
+India Post's structured JSON; the carrier maps `booking_details` /
+`tracking_details` (newest-first, IST wall times) into events. An unknown
+article returns upstream "success" with null details, reported as
+`not_found`. Only `…IN` S10 articles are accepted — every lookup costs a
+captcha solve, so foreign postal IDs are never tried. Same relay env vars
+as DTDC; without them the carrier fails with `not_configured`.
 
 ### Amazon Shipping
 

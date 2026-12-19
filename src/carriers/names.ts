@@ -18,6 +18,7 @@ export const CARRIER_NAMES: Readonly<Record<string, string>> = {
   franchexpress: "Franch Express",
   akr: "AKR Express",
   shreemaruti: "Shree Maruti Courier",
+  indiapost: "India Post",
 };
 
 /** Carrier ids in display order. */
