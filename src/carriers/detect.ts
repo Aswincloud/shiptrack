@@ -14,6 +14,8 @@ import { FORMAT_CARRIERS, validTrackingNumber } from "./validate";
 // almost anything and only resolves shipments booked through it.
 
 const CANDIDATES: { id: string; pattern: RegExp }[] = [
+  // S10 postal articles ending IN: India Post (e.g. "SH501530581IN").
+  { id: "indiapost", pattern: /^[A-Z]{2}[0-9]{9}IN$/i },
   // Four letters + ten digits: Ekart / Flipkart (e.g. "FMPP4307095480").
   { id: "ekart", pattern: /^[A-Z]{4}[0-9]{10}$/i },
   // One letter + 6-7 digits: AKR Express LR numbers (e.g. "A3983104").

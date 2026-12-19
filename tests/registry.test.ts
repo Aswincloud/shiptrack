@@ -60,6 +60,11 @@ describe("detectCarriers", () => {
     expect(detectCarriers("PON7003911")).toContain("tpc");
   });
 
+  it("offers India Post first for an S10 article ending IN", () => {
+    expect(detectCarriers("SH501530581IN")[0]).toBe("indiapost");
+    expect(detectCarriers("RR123456789CN")).not.toContain("indiapost");
+  });
+
   it("offers DTDC for letter-bearing AWBs but never for digit-only numbers", () => {
     expect(detectCarriers("7X102384333")).toContain("dtdc");
     expect(detectCarriers("C5000946201")).toContain("dtdc");
