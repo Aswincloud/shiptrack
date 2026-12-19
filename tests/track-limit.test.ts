@@ -41,6 +41,16 @@ describe("allowPublicLookup", () => {
     expect(await allowPublicLookup(db, "dtdc", AWB, "198.51.100.9")).toBe(true);
   });
 
+  it("caps India Post too, with its own budget per visitor", async () => {
+    const ARTICLE = "EE123456789IN";
+    for (let i = 0; i < MAX; i++) expect(await allowPublicLookup(db, "indiapost", ARTICLE, "203.0.113.8")).toBe(true);
+    expect(await allowPublicLookup(db, "indiapost", ARTICLE, "203.0.113.8")).toBe(false);
+    // Spending the India Post budget leaves DTDC's untouched.
+    expect(await allowPublicLookup(db, "dtdc", AWB, "203.0.113.8")).toBe(true);
+    // A malformed article costs nothing and isn't counted.
+    expect(await allowPublicLookup(db, "indiapost", "not-an-article", "203.0.113.8")).toBe(true);
+  });
+
   it("doesn't count a number the carrier would reject without a request", async () => {
     for (let i = 0; i < MAX * 2; i++) expect(await allowPublicLookup(db, "dtdc", "12345678901", "203.0.113.7")).toBe(true);
     expect(await allowPublicLookup(db, "dtdc", AWB, "203.0.113.7")).toBe(true);

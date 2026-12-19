@@ -8,10 +8,13 @@ import { LIMITS, take } from "./rate-limit";
 // connection for every single lookup. The track API and the track page are
 // open to anyone, so without a cap a script could keep that machine busy and
 // get its address blocked by DTDC, which would end DTDC tracking for everyone.
+// India Post goes through the same relay and solves a captcha on
+// indiapost.gov.in for every lookup, so it is capped the same way. Each
+// carrier has its own budget per visitor.
 //
 // The poller is not limited here: it calls the carrier directly, on its own
 // schedule and concurrency cap.
-const COSTLY_CARRIERS: ReadonlySet<string> = new Set(["dtdc"]);
+const COSTLY_CARRIERS: ReadonlySet<string> = new Set(["dtdc", "indiapost"]);
 
 /**
  * Whether this visitor may make a public lookup of `carrierId` right now.
