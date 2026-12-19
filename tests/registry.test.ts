@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { getCarrier, listCarriers } from "@/carriers/registry";
 import { detectCarriers } from "@/carriers/detect";
+import { CARRIER_IDS, CARRIER_NAMES, carrierName, isCarrierId } from "@/carriers/names";
+import { FORMAT_CARRIERS } from "@/carriers/validate";
 
 describe("registry", () => {
   it("resolves every known carrier id, case-insensitively", () => {
@@ -17,6 +19,34 @@ describe("registry", () => {
   it("never resolves inherited Object properties", () => {
     for (const name of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
       expect(getCarrier(name)).toBeUndefined();
+    }
+  });
+});
+
+// names.ts is what the home page picker, the dashboard and the emails read.
+// DTDC shipped in the registry without a line in the (then hand-copied) picker
+// list, so it could be tracked by URL but never chosen; these keep the lists
+// from drifting again.
+describe("carrier names", () => {
+  it("names every registered carrier exactly as the registry does", () => {
+    const registered = listCarriers();
+    expect([...CARRIER_IDS].sort()).toEqual(registered.map((c) => c.id).sort());
+    for (const c of registered) expect(carrierName(c.id)).toBe(c.name);
+  });
+
+  it("has a tracking-number format for every registered carrier", () => {
+    expect([...FORMAT_CARRIERS].sort()).toEqual(listCarriers().map((c) => c.id).sort());
+  });
+
+  it("is case-insensitive and falls back to the id for an unknown carrier", () => {
+    expect(carrierName("STCOURIER")).toBe(CARRIER_NAMES.stcourier);
+    expect(carrierName("fedex")).toBe("fedex");
+  });
+
+  it("never resolves inherited Object properties", () => {
+    for (const name of ["constructor", "__proto__", "toString"]) {
+      expect(isCarrierId(name)).toBe(false);
+      expect(carrierName(name)).toBe(name);
     }
   });
 });

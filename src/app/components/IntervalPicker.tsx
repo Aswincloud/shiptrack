@@ -53,6 +53,7 @@ export function IntervalPicker({ value, onChange, style }: Props) {
     <select
       value={mode === "preset" ? String(snapped) : "custom"}
       onChange={(e) => onPresetChange(e.target.value)}
+      aria-label="How often to check"
       style={{ ...inputStyle, minWidth: 0, fontSize: 13, ...style }}
     >
       {INTERVAL_PRESETS.map((p) => (

@@ -32,6 +32,7 @@ import { signToken } from "@/lib/tokens";
 import { sendEmail, watchCreatedEmail, confirmEmail } from "@/lib/email";
 import { buildWaLink, formatPhoneForDisplay, linkMessageText, whatsappLinkingConfigured } from "@/lib/whatsapp";
 import { constantTimeEqualString } from "@aswincloud/auth";
+import { LIMITS, clientIp, take } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -149,6 +150,16 @@ export async function POST(req: NextRequest) {
 
   if (guest) {
     const now = Math.floor(Date.now() / 1000);
+    // Per-visitor share of the guest budget, taken before anything else: it
+    // keeps one client from using up the site-wide hourly ceiling below, and
+    // from using the "already requested" answer as an unlimited lookup of
+    // which addresses watch which shipments. Every guest request spends it.
+    if (!(await take(env.DB, `guest-watch:ip:${clientIp(req)}`, LIMITS.guestWatchPerIp))) {
+      return NextResponse.json(
+        { error: "rate_limited", message: "Too many alert requests from this connection. Try again in an hour, or create an account to watch more." },
+        { status: 429 },
+      );
+    }
     if (channel === "email") {
       // Repeat request for the same shipment while the link we already sent is
       // still good: say so rather than mailing the address again. Once that link

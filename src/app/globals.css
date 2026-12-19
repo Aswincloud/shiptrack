@@ -327,6 +327,27 @@ h1, h2, h3 {
   }
 }
 
+/* Home page tracking form. One row on a wide screen; on a phone the carrier
+   picker and the Track button used to sit at their content width, leaving a
+   narrow picker and a small left-aligned button under a full-width input.
+   Stack all three at full width, with a rule between picker and number. */
+@media (max-width: 560px) {
+  .track-form > select,
+  .track-form > input,
+  .track-form > button {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0 !important;
+  }
+  .track-form > select {
+    border-bottom: 1px solid var(--border) !important;
+    border-radius: 10px 10px 0 0 !important;
+  }
+  .track-form > button {
+    padding-block: 13px !important;
+  }
+}
+
 /* Loading placeholder blocks (see components/ResultSkeleton.tsx). */
 .skeleton {
   display: block;

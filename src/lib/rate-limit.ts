@@ -24,6 +24,15 @@ export const LIMITS = {
   verifyPerIp: { max: 20, windowSec: 15 * 60 },
   whatsappVerifyPerSender: { max: 10, windowSec: 60 * 60 },
   guestOtpRequestPerIp: { max: 30, windowSec: 60 * 60 }, // every request, sent or not
+  // Signed-out "notify me" requests. The site-wide ceiling on these
+  // (MAX_GUEST_WATCHES_PER_HOUR) is shared by every visitor, so without a
+  // per-visitor share one client could spend all of it and lock everyone else
+  // out of asking for alerts until the hour rolled over.
+  guestWatchPerIp: { max: 10, windowSec: 60 * 60 },
+  // Public lookups of a carrier whose every lookup costs the operator
+  // something (see lib/track-limit.ts). Generous for a person checking their
+  // parcels; far below what a script walking tracking numbers would want.
+  costlyLookupPerIp: { max: 20, windowSec: 60 * 60 },
 } satisfies Record<string, Limit>;
 
 /** Events for `key` in the current window. */
@@ -82,11 +91,40 @@ export async function takeAll(db: D1Database, limits: [key: string, limit: Limit
 }
 
 /**
- * The caller's IP as Cloudflare reports it. Only cf-connecting-ip: unlike
- * x-forwarded-for it's set by Cloudflare's edge and can't be forged by the client.
+ * The caller's address as Cloudflare reports it, as a rate-limit subject. Only
+ * cf-connecting-ip: unlike x-forwarded-for it's set by Cloudflare's edge and
+ * can't be forged by the client.
+ *
+ * An IPv6 address is reduced to its /64. A single IPv6 customer is handed at
+ * least a whole /64 (2^64 addresses) and can send each request from a
+ * different one, so limiting per full address limits nothing; the /64 is the
+ * closest thing IPv6 has to "one connection". IPv4 is returned unchanged.
  */
 export function clientIp(req: NextRequest | Request): string {
-  return req.headers.get("cf-connecting-ip") || "unknown";
+  return clientIpFromHeaders(req.headers);
+}
+
+/** clientIp() for callers that hold only the headers (server components). */
+export function clientIpFromHeaders(headers: { get(name: string): string | null }): string {
+  const ip = (headers.get("cf-connecting-ip") || "").trim().toLowerCase();
+  if (!ip) return "unknown";
+  return ipv6Prefix64(ip) ?? ip;
+}
+
+/** "2001:db8:1:2:a:b:c:d" -> "2001:db8:1:2::/64". Null for anything that isn't plain IPv6. */
+export function ipv6Prefix64(ip: string): string | null {
+  // Not IPv6, or an IPv4-mapped form ("::ffff:1.2.3.4"): leave it as given.
+  if (!ip.includes(":") || ip.includes(".")) return null;
+  const halves = ip.split("::");
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const missing = 8 - head.length - tail.length;
+  if (halves.length === 2 ? missing < 1 : missing !== 0) return null;
+  const groups = [...head, ...Array<string>(missing).fill("0"), ...tail];
+  const first = groups.slice(0, 4).map((g) => (/^[0-9a-f]{1,4}$/.test(g) ? parseInt(g, 16).toString(16) : null));
+  if (first.includes(null)) return null;
+  return `${first.join(":")}::/64`;
 }
 
 export const RATE_LIMITED = {

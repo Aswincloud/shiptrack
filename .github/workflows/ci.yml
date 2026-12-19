@@ -40,3 +40,6 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      # relay/track-relay.py is deployed by hand to the operator's own server, so
+      # nothing else would ever run its checks. Standard library only, offline.
+      - run: python3 relay/test_track_relay.py

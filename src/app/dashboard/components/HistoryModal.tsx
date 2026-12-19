@@ -7,6 +7,7 @@ import { Timeline } from "../../components/Timeline";
 import { ShareButton } from "../../components/ShareButton";
 import type { ClientWatch } from "./types";
 import { displayStatus } from "@/lib/status";
+import { carrierName } from "@/carriers/names";
 
 // Fetches the carrier's live scan history on open and shows it in a modal.
 // Reuses the public /api/track endpoint so it reflects the *full* trace, not
@@ -83,8 +84,8 @@ export function HistoryModal({ watch, onClose }: { watch: ClientWatch; onClose: 
             <div style={{ fontWeight: 600, fontSize: 15 }}>
               <code>{watch.trackingNumber}</code>
             </div>
-            <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 2, textTransform: "capitalize" }}>
-              {watch.carrier}
+            <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 2 }}>
+              {carrierName(watch.carrier)}
               {result && (
                 <span style={{ ...statusPillStyle(result.status), marginLeft: 8 }}>
                   {displayStatus(result.status, result.events[result.events.length - 1]?.description)}
@@ -104,7 +105,7 @@ export function HistoryModal({ watch, onClose }: { watch: ClientWatch; onClose: 
                 <ShareButton
                   url={`${typeof window !== "undefined" ? window.location.origin : ""}/track/${encodeURIComponent(watch.carrier)}/${encodeURIComponent(watch.trackingNumber)}`}
                   title={`Track ${watch.trackingNumber}`}
-                  text={`Tracking ${watch.carrier} shipment ${watch.trackingNumber}`}
+                  text={`Tracking ${carrierName(watch.carrier)} shipment ${watch.trackingNumber}`}
                   label="Share tracking"
                 />
               </div>

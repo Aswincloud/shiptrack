@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { TrackingResult } from "@/carriers/types";
 import { AUTO_CARRIER, detectCarriers } from "@/carriers/detect";
+import { CARRIER_IDS, carrierName, isCarrierId } from "@/carriers/names";
 import { displayStatus } from "@/lib/status";
 import { inputStyle, buttonStyle, buttonGhostStyle, cardStyle, statusPillStyle } from "./styles";
 import { Timeline } from "./components/Timeline";
@@ -16,23 +17,9 @@ import { WatchRequestForm } from "./components/WatchRequestForm";
 
 const DEFAULT_INTERVAL_SECONDS = 15 * 60;
 
-const CARRIER_LABELS: Record<string, string> = {
-  bluedart: "Blue Dart",
-  shiprocket: "Shiprocket",
-  delhivery: "Delhivery",
-  stcourier: "ST Courier",
-  tpc: "Professional Couriers",
-  amazon: "Amazon Shipping",
-  ekart: "Ekart (Flipkart)",
-  franchexpress: "Franch Express",
-  akr: "AKR Express",
-  shreemaruti: "Shree Maruti Courier",
-};
-function labelForCarrier(id: string): string {
-  return CARRIER_LABELS[id] ?? id;
-}
+const labelForCarrier = carrierName;
 function isKnownCarrier(id: string): boolean {
-  return id === AUTO_CARRIER || id in CARRIER_LABELS;
+  return id === AUTO_CARRIER || isCarrierId(id);
 }
 function listLabels(ids: string[]): string {
   const names = ids.map(labelForCarrier);
@@ -226,7 +213,7 @@ export default function Home() {
                 name: "ShipTrack",
                 url: "https://shiptrack.aswincloud.com",
                 description:
-                  "Free, open-source shipment tracking for Blue Dart, Delhivery, Amazon Shipping, Ekart, ST Courier, TPC and Shiprocket with optional email alerts on status changes.",
+                  `Free, open-source shipment tracking for ${CARRIER_IDS.map(carrierName).join(", ")} with optional alerts on status changes.`,
                 applicationCategory: "BusinessApplication",
                 operatingSystem: "Any",
                 offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
@@ -278,14 +265,15 @@ export default function Home() {
           Track shipments,<br />get instant alerts
         </h1>
         <p style={{ color: "var(--muted)", margin: 0, fontSize: 16, maxWidth: 480, marginInline: "auto" }}>
-          Paste a tracking or AWB number from Blue Dart, Delhivery, Amazon
-          Shipping, Ekart, ST Courier, TPC or Shiprocket to see live status, then opt
-          in to email alerts when it changes.
+          Paste a tracking or AWB number from Blue Dart, Delhivery, DTDC, Amazon
+          Shipping, Ekart and {CARRIER_IDS.length - 5} more couriers to see live status, then opt
+          in to alerts when it changes.
         </p>
       </header>
 
       <form
         onSubmit={handleSubmit}
+        className="track-form"
         style={{
           ...cardStyle,
           padding: 12,
@@ -303,16 +291,11 @@ export default function Home() {
           style={{ ...inputStyle, border: "none", background: "transparent", fontWeight: 500 }}
         >
           <option value={AUTO_CARRIER}>Auto-detect carrier</option>
-          <option value="bluedart">Blue Dart</option>
-          <option value="shiprocket">Shiprocket</option>
-          <option value="delhivery">Delhivery</option>
-          <option value="stcourier">ST Courier</option>
-          <option value="tpc">Professional Couriers (TPC)</option>
-          <option value="amazon">Amazon Shipping</option>
-          <option value="ekart">Ekart (Flipkart)</option>
-          <option value="franchexpress">Franch Express</option>
-          <option value="akr">AKR Express</option>
-          <option value="shreemaruti">Shree Maruti Courier</option>
+          {CARRIER_IDS.map((id) => (
+            <option key={id} value={id}>
+              {id === "tpc" ? `${carrierName(id)} (TPC)` : carrierName(id)}
+            </option>
+          ))}
         </select>
         <input
           value={tracking}
@@ -342,6 +325,7 @@ export default function Home() {
             alignItems: "center",
             gap: 10,
             flexWrap: "wrap",
+            marginBottom: 16,
           }}
         >
           <span aria-hidden style={{ fontSize: 16 }}>⚠</span>
@@ -377,7 +361,7 @@ export default function Home() {
               then on every change after.
             </div>
           </div>
-          <div style={{ padding: "4px 4px 0" }}>
+          <div style={{ padding: "16px 20px 20px" }}>
             {/* Not NotifyForm: that one sends signed-out visitors to the signup
                 page, which is a dead end for someone who came here from a
                 shared link. This form takes an email from anyone and confirms
@@ -519,7 +503,7 @@ function NotifyForm({
         // that inbox clicks the confirmation link.
         setStatus({
           kind: "ok",
-          msg: `Confirmation sent to ${email}. Alerts start once that link is clicked.`,
+          msg: `Confirmation sent to ${email}. Alerts start once it is confirmed from that email.`,
         });
         setLabel("");
       } else {
@@ -607,7 +591,7 @@ function NotifyForm({
         </span>
         <div>
           <div style={{ fontWeight: 600, fontSize: 15 }}>Notify me on changes</div>
-          <div style={{ color: "var(--muted)", fontSize: 12 }}>One-click unsubscribe in every email.</div>
+          <div style={{ color: "var(--muted)", fontSize: 12 }}>Unsubscribe link in every email.</div>
         </div>
       </div>
       <form onSubmit={handle} style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 16 }}>
@@ -617,6 +601,8 @@ function NotifyForm({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
+            aria-label="Email address for alerts"
+            autoComplete="email"
             required
             style={{ ...inputStyle, flex: 2, minWidth: 200 }}
           />
@@ -624,11 +610,13 @@ function NotifyForm({
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="Label (optional)"
+            aria-label="Label for this shipment"
+            maxLength={80}
             style={{ ...inputStyle, flex: 1, minWidth: 140 }}
           />
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <label style={{ fontSize: 12, color: "var(--muted)", fontWeight: 500 }}>Check</label>
+          <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 500 }}>Check</span>
           <IntervalPicker value={intervalSeconds} onChange={setIntervalSeconds} />
           <button type="submit" disabled={submitting || !email.trim()} style={{ ...buttonStyle, marginLeft: "auto" }}>
             {submitting ? "Saving…" : "Notify me"}
@@ -637,6 +625,7 @@ function NotifyForm({
       </form>
       {status && (
         <div
+          role={status.kind === "ok" ? "status" : "alert"}
           style={{
             marginTop: 14,
             padding: "10px 14px",

@@ -72,8 +72,8 @@ MAX_UPSTREAM = 2 * 1024 * 1024  # TPC feeds are KBs; DTDC result pages ~250KB
 UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
 
-PODNO_RE = re.compile(r"^[A-Z0-9]{6,20}$")
-AWB_RE = re.compile(r"^[A-Z0-9]{8,12}$")
+PODNO_RE = re.compile(r"^[A-Z0-9]{6,20}\Z")
+AWB_RE = re.compile(r"^[A-Z0-9]{8,12}\Z")
 
 TPC_FEED_URL = "https://www.tpcglobe.com/TPCWebService/TrackMobDe.ashx"
 
@@ -136,6 +136,40 @@ def fetch_tpc(podno: str):
         raise UpstreamError(504, "upstream unreachable\n")
 
 
+def is_dtdc_url(url) -> bool:
+    """True for an https URL on dtdc.com or one of its subdomains.
+
+    pull-details answers with the URL the signed payload should be posted to,
+    and DTDC may redirect along the way. Both are values the upstream chooses,
+    and this process runs inside the operator's own network, so they are
+    checked like our own input: the module promise above - "can't be aimed at
+    arbitrary URLs" - has to hold for where a response sends us as well.
+    """
+    if not isinstance(url, str):
+        return False
+    try:
+        parts = urllib.parse.urlsplit(url)
+        host = (parts.hostname or "").lower()
+        port = parts.port
+    except ValueError:
+        return False
+    if parts.scheme != "https" or parts.username is not None or parts.password is not None:
+        return False
+    if port not in (None, 443):
+        return False
+    return host == "dtdc.com" or host.endswith(".dtdc.com")
+
+
+class DtdcOnlyRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow redirects only while they stay on DTDC over https."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not is_dtdc_url(newurl):
+            log.warning("dtdc redirect off-site refused: %s", urllib.parse.urlsplit(newurl).hostname)
+            raise urllib.error.HTTPError(req.full_url, code, "redirect off dtdc.com refused", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _dtdc_request(opener, url, data=None, headers=None, method=None):
     req = urllib.request.Request(
         url,
@@ -157,7 +191,8 @@ def fetch_dtdc(awb: str):
         raise UpstreamError(503, "dtdc relay not configured\n")
 
     opener = urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
+        urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),
+        DtdcOnlyRedirects(),
     )
     token = None
     for attempt in range(1, DTDC_MAX_CAPTCHA_ATTEMPTS + 1):
@@ -200,6 +235,9 @@ def fetch_dtdc(awb: str):
         result = json.loads(body)
         if not result.get("success") or not result.get("redirect") or not result.get("payload"):
             log.warning("dtdc pull-details refused for %s: %s", awb, result.get("errorMessage"))
+            raise UpstreamError(502, "dtdc tracking request refused\n")
+        if not is_dtdc_url(result["redirect"]):
+            log.warning("dtdc pull-details gave an off-site result URL for %s; refusing", awb)
             raise UpstreamError(502, "dtdc tracking request refused\n")
         status, body, ctype = _dtdc_request(
             opener,
