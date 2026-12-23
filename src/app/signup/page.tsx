@@ -6,6 +6,7 @@ import Link from "next/link";
 import { inputStyle, buttonStyle, cardStyle, pageWrapStyle } from "../styles";
 import { SsoButtons } from "../components/SsoButtons";
 import { PasswordStrength } from "../components/PasswordStrength";
+import { rememberSignupPassword } from "@/lib/signup-password";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -25,6 +26,9 @@ export default function SignupPage() {
         body: JSON.stringify({ email, password }),
       });
       if (res.status === 202) {
+        // Sent with the code on /verify (this tab only), so the password that
+        // takes effect is the one chosen by whoever holds the inbox.
+        rememberSignupPassword(email, password);
         router.push(`/verify?email=${encodeURIComponent(email)}`);
         return;
       }

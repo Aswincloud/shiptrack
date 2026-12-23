@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { inputStyle, buttonStyle, cardStyle, pageWrapStyle } from "../styles";
 import { SsoButtons } from "../components/SsoButtons";
+import { rememberSignupPassword } from "@/lib/signup-password";
 
 function LoginInner() {
   const router = useRouter();
@@ -36,6 +37,9 @@ function LoginInner() {
       if (res.status === 403) {
         const body = await res.json().catch(() => ({}));
         if (body.requiresVerification) {
+          // The password just matched this unverified account; send it with the
+          // code so /verify doesn't have to ask for one again.
+          rememberSignupPassword(email, password);
           router.push(`/verify?email=${encodeURIComponent(email)}`);
           return;
         }

@@ -3,21 +3,49 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { inputStyle, buttonStyle, buttonGhostStyle, cardStyle, pageWrapStyle } from "../styles";
+import { PasswordStrength } from "../components/PasswordStrength";
+import { clearSignupPassword, takeSignupPassword } from "@/lib/signup-password";
+
+const MIN_PASSWORD = 8;
 
 function VerifyInner() {
   const router = useRouter();
   const params = useSearchParams();
   const email = params.get("email") ?? "";
   const [code, setCode] = useState("");
+  // The password typed on /signup (or /login) in this tab, carried over in
+  // memory: undefined until checked, null when there is none.
+  const [carried, setCarried] = useState<string | null | undefined>(undefined);
+  // Asked for when nothing was carried over (another browser, a reload).
+  const [chosen, setChosen] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const submittedFor = useRef<string | null>(null); // dedupe: prevent double-submit for the same code
   const inputRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  // Take the carried password out of sessionStorage once; from here on it is
+  // only held in this component's state. (A second run, as in React's dev
+  // double-invoke, finds nothing and keeps what the first one took.)
+  useEffect(() => {
+    const p = takeSignupPassword(email);
+    // A one-time read of browser-only state; it can't be known during the server render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCarried((prev) => p ?? prev ?? null);
+  }, [email]);
+
+  const askPassword = carried === null;
+  const password = carried ?? (askPassword ? chosen : undefined);
 
   async function submit(value: string) {
     if (value.length !== 6) return;
+    if (askPassword && chosen.length < MIN_PASSWORD) {
+      setError(`Choose a password of at least ${MIN_PASSWORD} characters, then tap Verify.`);
+      passwordRef.current?.focus();
+      return;
+    }
     if (submittedFor.current === value) return;
     submittedFor.current = value;
     setError(null);
@@ -27,9 +55,13 @@ function VerifyInner() {
       const res = await fetch("/api/auth/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, code: value }),
+        // With a password, the server sets it on the still-unverified account,
+        // replacing anything a sign-up form left pending.
+        body: JSON.stringify(password !== undefined ? { email, code: value, password } : { email, code: value }),
       });
       if (res.ok) {
+        clearSignupPassword();
+        setCarried(null);
         router.push("/dashboard");
         return;
       }
@@ -45,6 +77,12 @@ function VerifyInner() {
       } else if (errCode === "too_many_attempts") {
         setError("Too many attempts. Tap “Resend code” for a new one.");
         setCode("");
+      } else if (errCode === "weak_password") {
+        // The code wasn't used up; keep it and ask for a longer password.
+        setError(`That password is too short. Choose one with at least ${MIN_PASSWORD} characters, then tap Verify.`);
+        if (!askPassword) setCarried(null);
+        submittedFor.current = null;
+        passwordRef.current?.focus();
       } else {
         setError(errCode ?? "Verification failed");
       }
@@ -63,11 +101,14 @@ function VerifyInner() {
     if (code.length < 6) submittedFor.current = null;
   }, [code]);
 
-  // Auto-submit as soon as 6 digits are entered.
+  // Auto-submit as soon as 6 digits are entered, once we know whether a
+  // password came over and, if one is needed, it has been filled in.
   useEffect(() => {
-    if (code.length === 6 && !submitting) submit(code);
+    if (code.length !== 6 || submitting || carried === undefined) return;
+    if (askPassword && chosen.length < MIN_PASSWORD) return;
+    submit(code);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code]);
+  }, [code, carried]);
 
   async function handleForm(e: React.FormEvent) {
     e.preventDefault();
@@ -101,6 +142,7 @@ function VerifyInner() {
       <h1 style={{ fontSize: 28, fontWeight: 700, marginBottom: 6, letterSpacing: "-0.02em" }}>Verify your email</h1>
       <p style={{ color: "var(--muted)", margin: "0 0 28px", fontSize: 15 }}>
         We sent a 6-digit code to <strong style={{ color: "var(--fg)" }}>{email}</strong>.
+        {askPassword && " Enter it and choose the password for your account."}
       </p>
       <form onSubmit={handleForm} style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: 12 }}>
         <input
@@ -113,20 +155,53 @@ function VerifyInner() {
           value={code}
           onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
           placeholder="000000"
+          aria-label="6-digit code"
+          autoComplete="one-time-code"
           style={{ ...inputStyle, fontSize: 24, letterSpacing: 6, textAlign: "center" }}
         />
+        {askPassword && (
+          <label style={labelStyle}>
+            Choose your password
+            <input
+              ref={passwordRef}
+              type="password"
+              required
+              minLength={MIN_PASSWORD}
+              maxLength={200}
+              value={chosen}
+              onChange={(e) => {
+                setChosen(e.target.value);
+                submittedFor.current = null; // a new password may retry the same code
+              }}
+              style={inputStyle}
+              autoComplete="new-password"
+            />
+            <PasswordStrength password={chosen} />
+            <span style={{ color: "var(--muted)", fontSize: 12, marginTop: 4 }}>
+              At least {MIN_PASSWORD} characters. This is the password you&apos;ll sign in with.
+            </span>
+          </label>
+        )}
         <button type="submit" disabled={submitting || code.length !== 6} style={buttonStyle}>
           {submitting ? "Verifying…" : "Verify"}
         </button>
         <button type="button" onClick={resend} disabled={resending} style={buttonGhostStyle}>
           {resending ? "Sending…" : "Resend code"}
         </button>
-        {error && <div style={{ color: "var(--danger)", fontSize: 13 }}>{error}</div>}
-        {info && <div style={{ color: "var(--success)", fontSize: 13 }}>{info}</div>}
+        {error && <div role="alert" style={{ color: "var(--danger)", fontSize: 13 }}>{error}</div>}
+        {info && <div role="status" style={{ color: "var(--success)", fontSize: 13 }}>{info}</div>}
       </form>
     </main>
   );
 }
+
+const labelStyle: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 6,
+  fontSize: 13,
+  color: "var(--muted)",
+};
 
 export default function VerifyPage() {
   return (
