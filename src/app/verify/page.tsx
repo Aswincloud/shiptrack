@@ -8,10 +8,8 @@ import { clearSignupPassword, takeSignupPassword } from "@/lib/signup-password";
 
 const MIN_PASSWORD = 8;
 
-function VerifyInner() {
+function VerifyInner({ email }: { email: string }) {
   const router = useRouter();
-  const params = useSearchParams();
-  const email = params.get("email") ?? "";
   const [code, setCode] = useState("");
   // The password typed on /signup (or /login) in this tab, carried over in
   // memory: undefined until checked, null when there is none.
@@ -101,11 +99,11 @@ function VerifyInner() {
     if (code.length < 6) submittedFor.current = null;
   }, [code]);
 
-  // Auto-submit as soon as 6 digits are entered, once we know whether a
-  // password came over and, if one is needed, it has been filled in.
+  // Auto-submit as soon as 6 digits are entered, but only with a carried-over
+  // password. When the password field is shown, the person taps Verify, so a
+  // password (or a browser autofill) is never sent before they confirm it.
   useEffect(() => {
-    if (code.length !== 6 || submitting || carried === undefined) return;
-    if (askPassword && chosen.length < MIN_PASSWORD) return;
+    if (code.length !== 6 || submitting || typeof carried !== "string") return;
     submit(code);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, carried]);
@@ -203,10 +201,17 @@ const labelStyle: React.CSSProperties = {
   color: "var(--muted)",
 };
 
+// Keyed by address: a different ?email= gets fresh state, so a password carried
+// over for one address can never be sent with another address's code.
+function VerifyForEmail() {
+  const email = useSearchParams().get("email") ?? "";
+  return <VerifyInner key={email} email={email} />;
+}
+
 export default function VerifyPage() {
   return (
     <Suspense>
-      <VerifyInner />
+      <VerifyForEmail />
     </Suspense>
   );
 }

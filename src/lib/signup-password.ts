@@ -39,6 +39,12 @@ export function rememberSignupPassword(
     storage?.setItem(KEY, JSON.stringify({ email: norm(email), password, at: now }));
   } catch {
     // Quota or blocked storage: /verify falls back to asking for a password.
+    // Drop any earlier hand-off too, so a stale password is never sent instead.
+    try {
+      storage?.removeItem(KEY);
+    } catch {
+      // nothing more to do
+    }
   }
 }
 

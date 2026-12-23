@@ -72,6 +72,20 @@ describe("signup password hand-off", () => {
     expect(takeSignupPassword("a@example.com")).toBeNull();
   });
 
+  it("drops an earlier hand-off when storing the new one fails", () => {
+    const s = memStorage();
+    rememberSignupPassword("a@example.com", "old-password-1", s, T0);
+    const full: KeyValueStorage = {
+      getItem: s.getItem,
+      removeItem: s.removeItem,
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+    };
+    rememberSignupPassword("a@example.com", "new-password-2", full, T0 + 1000);
+    expect(takeSignupPassword("a@example.com", s, T0 + 2000)).toBeNull();
+  });
+
   it("clear drops whatever is held", () => {
     const s = memStorage();
     rememberSignupPassword("a@example.com", "pw-123456", s, T0);
