@@ -11,6 +11,12 @@ export const dynamic = "force-dynamic";
 const Body = z.object({
   email: z.string().email().max(254),
   code: z.string().regex(/^\d{6}$/),
+  // Optional: the password typed by the person entering the code. When sent,
+  // a still-unverified account gets THIS password (anything left pending by a
+  // sign-up is ignored), so the inbox owner decides it. Too short comes back as
+  // weak_password from verifyOtp; a verified account's password never changes.
+  // Omitted, the request behaves exactly as before.
+  password: z.string().max(200).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -34,11 +40,13 @@ export async function POST(req: NextRequest) {
   const r = await verifyOtp(env.DB, {
     email: parsed.data.email.toLowerCase(),
     code: parsed.data.code,
+    password: parsed.data.password,
     secret: env.TOKEN_SECRET,
   });
   if (!r.ok) {
     const status = r.error === "too_many_attempts" ? 429 : 400;
-    // "no_account"/"expired" both surface as recoverable client errors, same as before.
+    // "invalid_code"/"weak_password" are recoverable client errors. weak_password
+    // is checked before the code, so it doesn't spend a guess.
     return NextResponse.json({ error: r.error }, { status });
   }
 
