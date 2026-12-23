@@ -78,10 +78,22 @@ export function takeSignupPassword(
   }
 }
 
-/** Drop anything held (after a successful verify). */
-export function clearSignupPassword(storage: KeyValueStorage | null = tabStorage()): void {
+/**
+ * After a successful verify of `email`, drop a hand-off held for that address.
+ * One held for another address (stored meanwhile, e.g. by a sign-up in this
+ * tab while the request was in flight) is left for its own verify page.
+ */
+export function clearSignupPassword(email: string, storage: KeyValueStorage | null = tabStorage()): void {
   try {
-    storage?.removeItem(KEY);
+    const raw = storage?.getItem(KEY);
+    if (!raw) return;
+    let heldFor: unknown = null;
+    try {
+      heldFor = (JSON.parse(raw) as { email?: unknown }).email;
+    } catch {
+      // unreadable: drop it below
+    }
+    if (typeof heldFor !== "string" || heldFor === norm(email)) storage?.removeItem(KEY);
   } catch {
     // nothing to do
   }

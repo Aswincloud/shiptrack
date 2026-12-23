@@ -106,6 +106,20 @@ describe("verify with a password", () => {
     expect((await login(FIRST_PW)).status).toBe(401);
   });
 
+  it("never changes the password of an account verified in the meantime", async () => {
+    expect((await signup(FIRST_PW)).status).toBe(202);
+    const code = latestCode();
+    // The address gets verified another way (e.g. signing in with a provider)
+    // while the emailed code is still outstanding.
+    sqlite.prepare(`UPDATE users SET email_verified = 1 WHERE email = ?`).run(EMAIL);
+    const before = userRow();
+
+    await verify({ code, password: SECOND_PW });
+    expect(userRow()?.password_hash).toBe(before?.password_hash);
+    expect((await login(FIRST_PW)).status).toBe(200);
+    expect((await login(SECOND_PW)).status).toBe(401);
+  });
+
   it("answers weak_password for a short one without using up the code", async () => {
     expect((await signup(FIRST_PW)).status).toBe(202);
     const code = latestCode();

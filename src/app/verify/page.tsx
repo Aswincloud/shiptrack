@@ -17,6 +17,7 @@ function VerifyInner({ email }: { email: string }) {
   // Asked for when nothing was carried over (another browser, a reload).
   const [chosen, setChosen] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [verified, setVerified] = useState(false); // on the way to the dashboard
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -58,8 +59,9 @@ function VerifyInner({ email }: { email: string }) {
         body: JSON.stringify(password !== undefined ? { email, code: value, password } : { email, code: value }),
       });
       if (res.ok) {
-        clearSignupPassword();
-        setCarried(null);
+        // Only this address's hand-off; the page's own copy goes with the page.
+        clearSignupPassword(email);
+        setVerified(true);
         router.push("/dashboard");
         return;
       }
@@ -80,7 +82,8 @@ function VerifyInner({ email }: { email: string }) {
         setError(`That password is too short. Choose one with at least ${MIN_PASSWORD} characters, then tap Verify.`);
         if (!askPassword) setCarried(null);
         submittedFor.current = null;
-        passwordRef.current?.focus();
+        // The field may only render with this update; focus it once it has.
+        setTimeout(() => passwordRef.current?.focus(), 0);
       } else {
         setError(errCode ?? "Verification failed");
       }
@@ -167,6 +170,8 @@ function VerifyInner({ email }: { email: string }) {
               minLength={MIN_PASSWORD}
               maxLength={200}
               value={chosen}
+              // The request in flight already holds the value; don't let it drift from what was sent.
+              disabled={submitting || verified}
               onChange={(e) => {
                 setChosen(e.target.value);
                 submittedFor.current = null; // a new password may retry the same code
@@ -180,7 +185,7 @@ function VerifyInner({ email }: { email: string }) {
             </span>
           </label>
         )}
-        <button type="submit" disabled={submitting || code.length !== 6} style={buttonStyle}>
+        <button type="submit" disabled={submitting || verified || code.length !== 6} style={buttonStyle}>
           {submitting ? "Verifying…" : "Verify"}
         </button>
         <button type="button" onClick={resend} disabled={resending} style={buttonGhostStyle}>

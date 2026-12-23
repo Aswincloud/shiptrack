@@ -65,7 +65,7 @@ describe("signup password hand-off", () => {
     };
     expect(() => rememberSignupPassword("a@example.com", "pw-123456", throwing, T0)).not.toThrow();
     expect(takeSignupPassword("a@example.com", throwing, T0)).toBeNull();
-    expect(() => clearSignupPassword(throwing)).not.toThrow();
+    expect(() => clearSignupPassword("a@example.com", throwing)).not.toThrow();
     expect(takeSignupPassword("a@example.com", null, T0)).toBeNull();
     // In Node there is no window, so the default storage is "none".
     expect(() => rememberSignupPassword("a@example.com", "pw-123456")).not.toThrow();
@@ -86,10 +86,15 @@ describe("signup password hand-off", () => {
     expect(takeSignupPassword("a@example.com", s, T0 + 2000)).toBeNull();
   });
 
-  it("clear drops whatever is held", () => {
+  it("clear drops the hand-off for that address only", () => {
     const s = memStorage();
     rememberSignupPassword("a@example.com", "pw-123456", s, T0);
-    clearSignupPassword(s);
+    clearSignupPassword("b@example.com", s);
+    expect(s.map.size).toBe(1);
+    clearSignupPassword("A@Example.com", s);
+    expect(s.map.size).toBe(0);
+    s.setItem("shiptrack.verify.pw", "{junk");
+    clearSignupPassword("a@example.com", s);
     expect(s.map.size).toBe(0);
   });
 });
