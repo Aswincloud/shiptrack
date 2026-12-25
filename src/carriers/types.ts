@@ -82,3 +82,33 @@ export class CarrierError extends Error {
     this.name = "CarrierError";
   }
 }
+
+// How long one request to a courier may take. fetch() has no timeout of its
+// own, so a courier that accepted the connection and then went quiet held the
+// visitor's request open, and a poller lane with it, for as long as it liked.
+export const CARRIER_TIMEOUT_MS = 20_000;
+// The tracking relay solves a captcha (several tries) before it can answer for
+// DTDC and India Post, so those two calls get longer.
+export const RELAY_CAPTCHA_TIMEOUT_MS = 90_000;
+
+/**
+ * fetch() for carriers: gives up after `timeoutMs`, and reports a courier that
+ * can't be reached (timeout, DNS, reset connection) as an upstream_error like
+ * any other courier failure, instead of an unexplained 500.
+ */
+export async function carrierFetch(
+  carrierName: string,
+  url: string,
+  init: RequestInit = {},
+  timeoutMs: number = CARRIER_TIMEOUT_MS,
+): Promise<Response> {
+  try {
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  } catch (err) {
+    const name = err instanceof Error ? err.name : "";
+    if (name === "TimeoutError" || name === "AbortError") {
+      throw new CarrierError(`${carrierName} did not answer in time`, "upstream_error", 504);
+    }
+    throw new CarrierError(`Could not reach ${carrierName}`, "upstream_error", 502);
+  }
+}

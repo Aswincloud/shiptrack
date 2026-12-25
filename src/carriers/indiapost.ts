@@ -1,5 +1,5 @@
-import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult, TrackOptions } from "./types";
-import { carryForwardStatus, overallStatus, isFailedAttempt, isAwaitingPickup } from "./normalize";
+import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult, TrackOptions, carrierFetch, RELAY_CAPTCHA_TIMEOUT_MS } from "./types";
+import { carryForwardStatus, overallStatus, isFailedAttempt, isAwaitingPickup, deliveryOutcome } from "./normalize";
 import { validTrackingNumber } from "./validate";
 
 // India Post (indiapost.gov.in) publishes no public API. Its current site
@@ -36,9 +36,13 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 function mapStatus(text: string, code: string): ShipmentStatus {
   const t = text.toLowerCase();
-  if (code === "ITEM_DELIVERY" || (t.includes("delivered") && !t.includes("undelivered"))) return "delivered";
   if (isAwaitingPickup(t)) return "pending";
+  // Before the delivered rule: "Item Not Delivered - Door Locked" used to read
+  // as delivered, which ends the watch.
   if (isFailedAttempt(t)) return "exception";
+  const outcome = deliveryOutcome(t);
+  if (outcome) return outcome;
+  if (code === "ITEM_DELIVERY") return "delivered";
   if (t.includes("out for delivery") || t.includes("taken out for delivery")) return "out_for_delivery";
   if (t.includes("returned") || t.includes("return to")) return "returned";
   if (
@@ -125,11 +129,11 @@ export const indiapost: Carrier = {
     }
 
     const url = `${relayUrl.replace(/\/$/, "")}/indiapost/track?article=${encodeURIComponent(cleaned)}`;
-    const res = await fetch(url, {
+    const res = await carrierFetch("India Post", url, {
       method: "GET",
       headers: { Accept: "application/json, */*", "X-Relay-Secret": relaySecret },
       cache: "no-store",
-    });
+    }, RELAY_CAPTCHA_TIMEOUT_MS);
 
     if (res.status === 429) throw new CarrierError("India Post rate-limited", "rate_limited", 429);
     if (res.status === 401) {

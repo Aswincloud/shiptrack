@@ -1,5 +1,5 @@
-import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult } from "./types";
-import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, isAwaitingPickup } from "./normalize";
+import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult, carrierFetch } from "./types";
+import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, isAwaitingPickup, deliveryOutcome } from "./normalize";
 import { validTrackingNumber } from "./validate";
 
 // Blue Dart's commercial "Tracking API" requires customer credentials (LoginID
@@ -21,7 +21,8 @@ function mapStatus(text: string): ShipmentStatus {
   const t = text.toLowerCase();
   if (isAwaitingPickup(t)) return "pending";
   if (isFailedAttempt(t)) return "exception";
-  if (t.includes("delivered") && !t.includes("attempted") && !t.includes("undelivered")) return "delivered";
+  const outcome = t.includes("attempted") ? null : deliveryOutcome(t);
+  if (outcome) return outcome;
   if (t.includes("out for delivery")) return "out_for_delivery";
   if (t.includes("returned") || t.includes("rto")) return "returned";
   if (t.includes("picked up") || t.includes("pickup")) return "picked_up";
@@ -110,7 +111,7 @@ export const bluedart: Carrier = {
     }
 
     const url = `${TRACK_URL}?trackFor=0&trackNo=${encodeURIComponent(cleaned)}`;
-    const res = await fetch(url, {
+    const res = await carrierFetch("Blue Dart", url, {
       method: "GET",
       headers: { "User-Agent": UA, Accept: "text/html" },
       cache: "no-store",

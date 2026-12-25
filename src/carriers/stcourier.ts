@@ -1,5 +1,5 @@
-import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult } from "./types";
-import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, isAwaitingPickup } from "./normalize";
+import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult, carrierFetch } from "./types";
+import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, isAwaitingPickup, deliveryOutcome } from "./normalize";
 import { validTrackingNumber } from "./validate";
 
 // ST Courier (stcourier.com) publishes no developer API — no docs, no keys, no
@@ -35,7 +35,8 @@ function mapStatus(text: string): ShipmentStatus {
   const t = text.toLowerCase();
   if (isAwaitingPickup(t)) return "pending";
   if (isFailedAttempt(t)) return "exception";
-  if (t.includes("delivered") && !t.includes("undelivered") && !t.includes("not delivered")) return "delivered";
+  const outcome = deliveryOutcome(t);
+  if (outcome) return outcome;
   if (t.includes("out for delivery") || t.includes("out for del")) return "out_for_delivery";
   if (t.includes("rto") || t.includes("returned") || t.includes("return to")) return "returned";
   if (
@@ -133,12 +134,14 @@ function parseScans(html: string): TrackingEvent[] {
   // Callers require oldest-first (events[last] = latest).
   const times = events.map((e) => Date.parse(e.timestamp));
   if (times.every((t) => Number.isFinite(t))) {
-    return carryForwardStatus(
-      events
-        .map((e, i) => ({ e, t: times[i] }))
-        .sort((a, b) => a.t - b.t)
-        .map(({ e }) => e),
-    );
+    const stamped = events.map((e, i) => ({ e, t: times[i] }));
+    // Times are to the minute, so two scans can tie ("Out for delivery" and
+    // "Delivered" both at 12:13 PM), and a stable sort leaves ties in page
+    // order. When the page runs newest-first, flip it before sorting so ties
+    // come out oldest-first too; otherwise the earlier scan landed last and
+    // the shipment read "out for delivery" after it was delivered.
+    if (times[0] > times[times.length - 1]) stamped.reverse();
+    return carryForwardStatus(stamped.sort((a, b) => a.t - b.t).map(({ e }) => e));
   }
   return carryForwardStatus(events);
 }
@@ -165,7 +168,7 @@ export const stcourier: Carrier = {
       throw new CarrierError("Invalid ST Courier AWB format.", "invalid_input", 400);
     }
 
-    const checkRes = await fetch(CHECK_URL, {
+    const checkRes = await carrierFetch("ST Courier", CHECK_URL, {
       method: "POST",
       headers: {
         "User-Agent": UA,
@@ -195,7 +198,7 @@ export const stcourier: Carrier = {
       throw new CarrierError("ST Courier did not issue a tracking session.", "upstream_error", 502);
     }
 
-    const res = await fetch(RESULT_URL, {
+    const res = await carrierFetch("ST Courier", RESULT_URL, {
       method: "GET",
       headers: {
         "User-Agent": UA,

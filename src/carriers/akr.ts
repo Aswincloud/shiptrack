@@ -1,5 +1,5 @@
-import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult } from "./types";
-import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, hasStringFields, isAwaitingPickup } from "./normalize";
+import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult, carrierFetch } from "./types";
+import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, hasStringFields, isAwaitingPickup, deliveryOutcome } from "./normalize";
 import { validTrackingNumber, normaliseTrackingNumber } from "./validate";
 
 // AKR Express Parcel Service (akrexpress.com) publishes no developer API.
@@ -53,7 +53,8 @@ function mapStatus(text: string): ShipmentStatus {
   const t = text.toLowerCase();
   if (isAwaitingPickup(t)) return "pending";
   if (isFailedAttempt(t)) return "exception";
-  if (t.includes("delivered") && !t.includes("undelivered") && !t.includes("not delivered")) return "delivered";
+  const outcome = deliveryOutcome(t);
+  if (outcome) return outcome;
   if (t.includes("out for delivery") || t.includes("out for del")) return "out_for_delivery";
   if (t.includes("rto") || t.includes("returned") || t.includes("return to")) return "returned";
   if (t.includes("undelivered") || t.includes("not delivered") || t.includes("hold") || t.includes("damage") || t.includes("unable")) {
@@ -140,7 +141,7 @@ export const akr: Carrier = {
     }
     const lr = normaliseTrackingNumber("akr", trackingNumber);
 
-    const res = await fetch(TRACK_URL, {
+    const res = await carrierFetch("AKR Express", TRACK_URL, {
       method: "POST",
       headers: {
         "User-Agent": UA,

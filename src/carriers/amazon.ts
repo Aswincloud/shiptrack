@@ -1,4 +1,4 @@
-import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult } from "./types";
+import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult, carrierFetch } from "./types";
 import { carryForwardStatus, overallStatus, isAwaitingPickup } from "./normalize";
 import { validTrackingNumber } from "./validate";
 
@@ -205,7 +205,7 @@ export const amazon: Carrier = {
     }
 
     const url = `${TRACK_URL}/${encodeURIComponent(cleaned)}`;
-    const res = await fetch(url, {
+    const res = await carrierFetch("Amazon Shipping", url, {
       method: "GET",
       headers: {
         "User-Agent": UA,

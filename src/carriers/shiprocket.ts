@@ -1,5 +1,5 @@
-import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult } from "./types";
-import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, isAwaitingPickup } from "./normalize";
+import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult, carrierFetch } from "./types";
+import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, isAwaitingPickup, deliveryOutcome } from "./normalize";
 import { validTrackingNumber } from "./validate";
 
 // Shiprocket is a shipping aggregator. Its public tracking page resolves any
@@ -28,7 +28,8 @@ function mapStatus(text: string): ShipmentStatus {
   if (t.includes("undelivered") || t.includes("unable to deliver") || t.includes("not delivered") || t.includes("closed") || t.includes("exception") || t.includes("failed") || t.includes("incomplete") || t.includes("incorrect")) {
     return "exception";
   }
-  if (t.includes("delivered")) return "delivered";
+  const outcome = deliveryOutcome(t);
+  if (outcome) return outcome;
   // Only the phrases couriers use for the last leg. "Outscan" / "dispatched"
   // on their own mean the parcel left a hub: Blue Dart (behind many Shiprocket
   // AWBs) logs "SHIPMENT OUTSCANNED TO NETWORK" at every hop, and treating that
@@ -94,7 +95,7 @@ export const shiprocket: Carrier = {
     }
 
     const url = `${TRACK_URL}/${encodeURIComponent(cleaned)}`;
-    const res = await fetch(url, {
+    const res = await carrierFetch("Shiprocket", url, {
       method: "GET",
       headers: { "User-Agent": UA, Accept: "text/html" },
       cache: "no-store",

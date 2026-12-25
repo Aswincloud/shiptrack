@@ -5,8 +5,9 @@ import {
   TrackingEvent,
   TrackingResult,
   TrackOptions,
+  carrierFetch,
 } from "./types";
-import { carryForwardStatus, overallStatus, isFailedAttempt, isAwaitingPickup } from "./normalize";
+import { carryForwardStatus, overallStatus, isFailedAttempt, isAwaitingPickup, deliveryOutcome } from "./normalize";
 import { validTrackingNumber } from "./validate";
 
 // Delhivery is tracked from two sources, best-first.
@@ -54,7 +55,9 @@ function mapStatus(statusType: string | undefined, status: string | undefined): 
   // delivered, RT = RTO/returned, PU = pickup) plus a free-text Status. Use
   // both, preferring the explicit code.
   const code = (statusType ?? "").toUpperCase();
-  if (code === "DL") return "delivered";
+  // "DL" closes the shipment either way: Delhivery also reports a return that
+  // reached the seller as DL, with Status "RTO". Only the text tells them apart.
+  if (code === "DL") return /\brto\b|\breturn/i.test(status ?? "") ? "returned" : "delivered";
   if (code === "RT") return "returned";
   // "PU" covers the whole pickup stage, including "Pickup scheduled" /
   // "Out for pickup" before anything is collected; let the text decide those.
@@ -74,7 +77,7 @@ function mapStatus(statusType: string | undefined, status: string | undefined): 
 
   if (isFailedAttempt(t)) return "exception";
   if (t.includes("rto") || t.includes("returned") || t.includes("return to")) return "returned";
-  if (t.includes("delivered")) return "delivered";
+  if (deliveryOutcome(t) === "delivered") return "delivered";
   // Last-leg phrases only. A bare "dispatched" / "outscan" is a parcel leaving
   // a hub (see the Shiprocket note on Blue Dart's "outscanned to network") and
   // falls through to in_transit below.
@@ -148,7 +151,7 @@ function parseScans(scans: Array<{ ScanDetail?: ScanDetail }> | undefined): Trac
 // fall through to the public feed. Throws only on malformed responses.
 async function trackViaToken(cleaned: string, token: string): Promise<TrackingResult | null> {
   const url = `${TRACK_URL}?waybill=${encodeURIComponent(cleaned)}&verbose=2`;
-  const res = await fetch(url, {
+  const res = await carrierFetch("Delhivery", url, {
     method: "GET",
     headers: { "User-Agent": UA, Accept: "application/json", Authorization: `Token ${token}` },
     cache: "no-store",
@@ -274,7 +277,7 @@ function parsePublicEvents(d: PublicShipment): TrackingEvent[] {
 
 async function trackViaPublic(cleaned: string): Promise<TrackingResult> {
   const url = `${PUBLIC_URL}?wbn=${encodeURIComponent(cleaned)}`;
-  const res = await fetch(url, {
+  const res = await carrierFetch("Delhivery", url, {
     method: "GET",
     headers: {
       "User-Agent": UA,

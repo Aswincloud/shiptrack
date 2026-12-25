@@ -1,5 +1,5 @@
-import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult, TrackOptions } from "./types";
-import { carryForwardStatus, overallStatus, isFailedAttempt, isAwaitingPickup } from "./normalize";
+import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult, TrackOptions, carrierFetch } from "./types";
+import { carryForwardStatus, overallStatus, isFailedAttempt, isAwaitingPickup, deliveryOutcome } from "./normalize";
 import { validTrackingNumber } from "./validate";
 
 // The Professional Couriers (tpcindia.com) publishes no developer API. Their
@@ -70,7 +70,8 @@ function mapStatus(text: string): ShipmentStatus {
   const t = text.toLowerCase();
   if (isAwaitingPickup(t)) return "pending";
   if (isFailedAttempt(t)) return "exception";
-  if (t.includes("delivered") && !t.includes("undelivered") && !t.includes("not delivered")) return "delivered";
+  const outcome = deliveryOutcome(t);
+  if (outcome) return outcome;
   if (t.includes("out for delivery") || t.includes("out for del")) return "out_for_delivery";
   if (t.includes("rto") || t.includes("returned") || t.includes("return to")) return "returned";
   if (
@@ -192,7 +193,7 @@ export const tpc: Carrier = {
     const relaySecret = opts?.relaySecret ?? opts?.tpcRelaySecret;
     const relay = relayBase && relaySecret ? relayBase.replace(/\/$/, "") : null;
     const url = relay ? `${relay}/track?podno=${encodeURIComponent(cleaned)}` : direct;
-    const res = await fetch(url, {
+    const res = await carrierFetch("Professional Couriers", url, {
       method: "GET",
       headers: relay
         ? { Accept: "text/plain, */*", "X-Relay-Secret": relaySecret! }
