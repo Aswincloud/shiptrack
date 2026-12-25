@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { deliveryOutcome, isFailedAttempt } from "@/carriers/normalize";
-import { carrierFetch, CarrierError } from "@/carriers/types";
+import { carrierFetch, CarrierError, CARRIER_MAX_BODY_BYTES } from "@/carriers/types";
 import { detectCarriers } from "@/carriers/detect";
 import { delhivery } from "@/carriers/delhivery";
 import { indiapost } from "@/carriers/indiapost";
@@ -147,6 +147,45 @@ describe("carrierFetch", () => {
     const err = await carrierFetch("Blue Dart", "https://carrier.example/x", {}, 20).catch((e) => e);
     expect(err).toBeInstanceOf(CarrierError);
     expect(err).toMatchObject({ code: "upstream_error", status: 504 });
+  });
+
+  it("hands back status, headers (every Set-Cookie) and body intact", async () => {
+    const headers = new Headers({ "content-type": "application/json" });
+    headers.append("set-cookie", "a=1; Path=/");
+    headers.append("set-cookie", "b=2; Path=/");
+    vi.stubGlobal("fetch", async () => new Response('{"ok":true}', { status: 404, headers }));
+    const res = await carrierFetch("Ekart", "https://carrier.example/x");
+    expect(res.status).toBe(404);
+    expect(res.ok).toBe(false);
+    expect(res.headers.getSetCookie()).toEqual(["a=1; Path=/", "b=2; Path=/"]);
+    expect(await res.json()).toEqual({ ok: true });
+  });
+
+  it("refuses a response larger than the cap without reading it all", async () => {
+    let sent = 0;
+    const chunk = new Uint8Array(256 * 1024);
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += chunk.byteLength;
+        controller.enqueue(chunk);
+      },
+    });
+    vi.stubGlobal("fetch", async () => new Response(endless));
+    await expect(carrierFetch("Blue Dart", "https://carrier.example/x")).rejects.toMatchObject({ code: "upstream_error", status: 502 });
+    expect(sent).toBeLessThan(CARRIER_MAX_BODY_BYTES + 2 * 1024 * 1024);
+  });
+
+  it("wraps a timeout that fires while the body is still arriving", async () => {
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const stalled = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(10));
+          init.signal!.addEventListener("abort", () => controller.error(init.signal!.reason));
+        },
+      });
+      return new Response(stalled);
+    });
+    await expect(carrierFetch("Blue Dart", "https://carrier.example/x", {}, 20)).rejects.toMatchObject({ code: "upstream_error", status: 504 });
   });
 
   it("turns a network failure into an upstream_error", async () => {
