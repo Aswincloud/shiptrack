@@ -312,6 +312,36 @@ export async function findOpenGuestWatch(
   return row ?? null;
 }
 
+// The same question for a signed-in account: does it already have an in-flight
+// watch for this shipment going to this address? Without it, pressing "Notify
+// me" twice, or adding from the dashboard a shipment already watched from a
+// track page, made a second active watch, and every scan then mailed the same
+// inbox twice. A watch for a different address is not a duplicate: sending
+// one shipment's alerts to two people is a legitimate thing to want.
+//
+// A pending row counts only while young enough that its link can still be
+// good, as above, so a lapsed third-party request can simply be made again.
+export async function findOpenWatchForUser(
+  db: D1Database,
+  userId: string,
+  email: string,
+  carrier: string,
+  trackingNumber: string,
+  now: number,
+): Promise<WatchRow | null> {
+  const row = await db
+    .prepare(
+      `SELECT * FROM watches
+       WHERE user_id = ? AND lower(email) = ? AND carrier = ? AND tracking_number = ?
+         AND (status = 'active' OR (status = 'pending' AND created_at >= ?))
+       ORDER BY status = 'active' DESC, created_at DESC
+       LIMIT 1`,
+    )
+    .bind(userId, email.toLowerCase(), carrier, trackingNumber, now - CONFIRM_TTL_SECONDS)
+    .first<WatchRow>();
+  return row ?? null;
+}
+
 // Move guest watches requested with this address into the account that owns
 // it, and switch them on. Called once the account has proven the address
 // (signup code, verified OAuth email, confirmed email change, or signing in to

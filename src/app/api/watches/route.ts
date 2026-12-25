@@ -13,6 +13,7 @@ import {
   countGuestWatchesSince,
   countOpenWatchesForUser,
   findOpenGuestWatch,
+  findOpenWatchForUser,
   getUserById,
   listWatchesByUser,
   CONFIRM_TTL_SECONDS,
@@ -136,6 +137,29 @@ export async function POST(req: NextRequest) {
   const cleanedLabel = label ?? null;
 
   if (userId) {
+    // Already watching this shipment for this address: answer with the watch
+    // that exists instead of making a second one that would double every
+    // alert. Checked before the cap, so a repeat at the cap still gets the
+    // truthful "already watching" rather than "limit reached".
+    const existing = await findOpenWatchForUser(
+      env.DB,
+      userId,
+      cleanedEmail,
+      cleanedCarrier,
+      cleanedTracking,
+      Math.floor(Date.now() / 1000),
+    );
+    if (existing) {
+      return NextResponse.json(
+        {
+          status: existing.status === "active" ? "active" : "pending_confirmation",
+          id: existing.id,
+          duplicate: true,
+        },
+        { status: 200 },
+      );
+    }
+
     const open = await countOpenWatchesForUser(env.DB, userId);
     if (open >= MAX_OPEN_WATCHES_PER_USER) {
       return NextResponse.json(

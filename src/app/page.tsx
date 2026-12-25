@@ -6,6 +6,7 @@ import type { TrackingResult } from "@/carriers/types";
 import { AUTO_CARRIER, detectCarriers } from "@/carriers/detect";
 import { CARRIER_IDS, carrierName, isCarrierId } from "@/carriers/names";
 import { displayStatus } from "@/lib/status";
+import { LOOKUP_LIMITED_MESSAGE } from "@/lib/track-limit";
 import { inputStyle, buttonStyle, buttonGhostStyle, cardStyle, statusPillStyle } from "./styles";
 import { Timeline } from "./components/Timeline";
 import { ResultMeta } from "./components/ResultMeta";
@@ -70,6 +71,9 @@ function describeFailure(f: LookupOutcome & { ok: false }, carrierId: string): {
     case "invalid_input":
       return { msg: f.body.message ?? `That doesn't look like a valid ${name} tracking number.`, retry: false };
     case "rate_limited":
+      // Our own per-visitor cap (DTDC, India Post) is not the carrier's doing
+      // and doesn't clear in a minute, so say what the API said.
+      if (f.body.message === LOOKUP_LIMITED_MESSAGE) return { msg: LOOKUP_LIMITED_MESSAGE, retry: false };
       return { msg: `${name} is rate-limiting lookups right now. Try again in a minute.`, retry: true };
     case "upstream_error":
       return { msg: `Couldn't reach ${name} just now. Try again shortly.`, retry: true };
@@ -498,6 +502,14 @@ function NotifyForm({
       const body = await res.json();
       if (!res.ok) {
         setStatus({ kind: "err", msg: body.message ?? body.error ?? "Failed to register watch" });
+      } else if (body.duplicate) {
+        setStatus({
+          kind: "ok",
+          msg:
+            body.status === "pending_confirmation"
+              ? `You already asked for alerts at ${email}. They start once it is confirmed from that email.`
+              : `You're already watching this shipment for ${email}.`,
+        });
       } else if (body.status === "pending_confirmation") {
         // Not your own account address — alerts don't start until whoever owns
         // that inbox clicks the confirmation link.

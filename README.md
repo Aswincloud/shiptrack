@@ -76,6 +76,10 @@ curl -X POST https://shiptrack.aswincloud.com/api/watches \
 curl -X DELETE -H "Authorization: Bearer st_…" https://shiptrack.aswincloud.com/api/watches/<id>
 ```
 
+Adding a shipment your account already watches for the same address makes no
+second watch: the reply is `200` with the existing watch's `id` and
+`"duplicate": true` (a new watch answers `201`), so a retried request is safe.
+
 Keys are created, listed and revoked only from the signed-in Settings page,
 never with a key — a leaked key can't mint more or list its siblings. The key
 is shown once at creation (only its SHA-256 is stored), up to five active per

@@ -73,6 +73,16 @@ export function AddWatchModal({
         setError(body.message ?? body.error ?? "Couldn't add watch.");
         return;
       }
+      if (body.duplicate) {
+        // The API handed back the watch that already exists; adding it to the
+        // table again would show the shipment twice.
+        setError(
+          body.status === "pending_confirmation"
+            ? `You already asked for alerts on this shipment for ${email.trim()}. It is waiting for that address to confirm.`
+            : `You're already watching this shipment for ${email.trim()}.`,
+        );
+        return;
+      }
       // POST returns {status, id} — build the row optimistically. It starts with
       // no scan yet, so the dashboard shows "awaiting first scan" (or "awaiting
       // confirmation" when the notify address isn't the account's own).
