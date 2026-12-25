@@ -1010,8 +1010,17 @@ export async function getPhoneOtp(db: D1Database, userId: string): Promise<Phone
   return row ?? null;
 }
 
-export async function incrementPhoneOtpAttempts(db: D1Database, userId: string): Promise<void> {
-  await db.prepare(`UPDATE phone_otp_codes SET attempts = attempts + 1 WHERE user_id = ?`).bind(userId).run();
+/**
+ * Spend one guess at the user's code, if any are left. One statement, so the
+ * cap holds under parallel guesses: reading `attempts`, comparing and then
+ * incrementing let a burst of requests all pass the comparison first.
+ */
+export async function claimPhoneOtpAttempt(db: D1Database, userId: string, max: number): Promise<boolean> {
+  const res = await db
+    .prepare(`UPDATE phone_otp_codes SET attempts = attempts + 1 WHERE user_id = ? AND attempts < ?`)
+    .bind(userId, max)
+    .run();
+  return (res.meta?.changes ?? 0) > 0;
 }
 
 export async function deletePhoneOtp(db: D1Database, userId: string): Promise<void> {
@@ -1089,12 +1098,19 @@ export async function insertGuestPhoneOtp(db: D1Database, r: Omit<GuestPhoneOtpR
   ]);
 }
 
-export async function incrementGuestPhoneOtpAttempts(db: D1Database, id: string): Promise<void> {
-  await db.prepare(`UPDATE guest_phone_otp_codes SET attempts = attempts + 1 WHERE id = ?`).bind(id).run();
+/** claimPhoneOtpAttempt for a guest code. */
+export async function claimGuestPhoneOtpAttempt(db: D1Database, id: string, max: number): Promise<boolean> {
+  const res = await db
+    .prepare(`UPDATE guest_phone_otp_codes SET attempts = attempts + 1 WHERE id = ? AND attempts < ?`)
+    .bind(id, max)
+    .run();
+  return (res.meta?.changes ?? 0) > 0;
 }
 
-export async function deleteGuestPhoneOtp(db: D1Database, id: string): Promise<void> {
-  await db.prepare(`DELETE FROM guest_phone_otp_codes WHERE id = ?`).bind(id).run();
+/** Returns whether the code was still there, so a caller can use it exactly once. */
+export async function deleteGuestPhoneOtp(db: D1Database, id: string): Promise<boolean> {
+  const res = await db.prepare(`DELETE FROM guest_phone_otp_codes WHERE id = ?`).bind(id).run();
+  return (res.meta?.changes ?? 0) > 0;
 }
 
 /** Create an active guest watch delivering to a verified WhatsApp number. */

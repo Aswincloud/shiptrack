@@ -3,6 +3,7 @@ import { z } from "zod";
 import { generateOtp, hashOtp } from "@aswincloud/auth/d1";
 import { getEnv } from "@/lib/env";
 import { readSession } from "@/lib/auth";
+import { LIMITS, takeAll } from "@/lib/rate-limit";
 import {
   countPhoneOtpSendsForPhoneSince,
   countPhoneOtpSendsForUserSince,
@@ -65,6 +66,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   }
   if ((await countPhoneOtpSendsForPhoneSince(env.DB, phone, dayAgo)) >= MAX_PHONE_OTP_SENDS_PER_PHONE_PER_DAY) {
+    return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  }
+
+  // The counts above are read before this send is recorded; these hold the
+  // same caps when several requests arrive at once.
+  if (
+    !(await takeAll(env.DB, [
+      [`wa-otp:user:${user.id}`, LIMITS.whatsappOtpPerUser],
+      [`wa-otp:phone:${phone}`, LIMITS.whatsappOtpPerPhone],
+    ]))
+  ) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   }
 

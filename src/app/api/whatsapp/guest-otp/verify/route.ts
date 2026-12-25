@@ -3,11 +3,11 @@ import { z } from "zod";
 import { hashOtp, otpHashEquals } from "@aswincloud/auth/d1";
 import { getEnv } from "@/lib/env";
 import {
+  claimGuestPhoneOtpAttempt,
   createVerifiedGuestWhatsappWatch,
   deleteGuestPhoneOtp,
   findActiveGuestWatchForPhone,
   getGuestPhoneOtp,
-  incrementGuestPhoneOtpAttempts,
   PHONE_OTP_MAX_ATTEMPTS,
 } from "@/lib/db";
 import { formatPhoneForDisplay } from "@/lib/whatsapp";
@@ -34,9 +34,11 @@ export async function POST(req: NextRequest) {
     await deleteGuestPhoneOtp(env.DB, otp.id);
     return NextResponse.json({ error: "expired" }, { status: 400 });
   }
-  if (otp.attempts >= PHONE_OTP_MAX_ATTEMPTS) return NextResponse.json({ error: "too_many_attempts" }, { status: 429 });
+  // Spend the guess before looking at it (see claimPhoneOtpAttempt).
+  if (!(await claimGuestPhoneOtpAttempt(env.DB, otp.id, PHONE_OTP_MAX_ATTEMPTS))) {
+    return NextResponse.json({ error: "too_many_attempts" }, { status: 429 });
+  }
   if (!otpHashEquals(await hashOtp(parsed.data.code, env.TOKEN_SECRET), otp.code_hash)) {
-    await incrementGuestPhoneOtpAttempts(env.DB, otp.id);
     const left = PHONE_OTP_MAX_ATTEMPTS - (otp.attempts + 1);
     return NextResponse.json(
       { error: left > 0 ? "invalid_code" : "too_many_attempts", attemptsLeft: left },
@@ -44,9 +46,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  await deleteGuestPhoneOtp(env.DB, otp.id);
+  // The code is used up by whichever request deletes it; a second request
+  // carrying the same right code finds the watch the first one made.
+  const first = await deleteGuestPhoneOtp(env.DB, otp.id);
   const phoneDisplay = formatPhoneForDisplay(otp.phone);
-  if (await findActiveGuestWatchForPhone(env.DB, otp.phone, otp.carrier, otp.tracking_number)) {
+  if (!first || await findActiveGuestWatchForPhone(env.DB, otp.phone, otp.carrier, otp.tracking_number)) {
     return NextResponse.json({ status: "active", phoneDisplay, duplicate: true });
   }
   const id = crypto.randomUUID();

@@ -4,6 +4,7 @@ import { getEnv } from "@/lib/env";
 import { getUserById } from "@/lib/db";
 import { readSession, clearSessionCookie } from "@/lib/auth";
 import { changeUsername, removeUser, hasRealPassword } from "@aswincloud/auth/d1";
+import { RATE_LIMITED, passwordGuessLimits, reserveAttempt } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,14 @@ export async function DELETE(req: NextRequest) {
   const parsed = DeleteBody.safeParse(json);
   if (!parsed.success) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
 
+  // Same failed-guess limits as login for the password typed here.
+  const user = await getUserById(env.DB, sess.userId);
+  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const release = parsed.data.password
+    ? await reserveAttempt(env.DB, passwordGuessLimits(req, user.email))
+    : async () => {};
+  if (!release) return NextResponse.json(RATE_LIMITED, { status: 429 });
+
   // The flow enforces: last-admin guard, password for real-pw accounts, and the
   // "delete my account" confirm phrase for OAuth-only accounts.
   const r = await removeUser(env.DB, {
@@ -76,6 +85,7 @@ export async function DELETE(req: NextRequest) {
     confirmPhrase: parsed.data.confirm,
     protectLastAdmin: true,
   });
+  if (r.ok || r.error !== "invalid_credentials") await release();
   if (!r.ok) {
     switch (r.error) {
       case "not_found": return NextResponse.json({ error: "unauthorized" }, { status: 401 });

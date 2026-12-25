@@ -33,6 +33,13 @@ export const LIMITS = {
   // something (see lib/track-limit.ts). Generous for a person checking their
   // parcels; far below what a script walking tracking numbers would want.
   costlyLookupPerIp: { max: 20, windowSec: 60 * 60 },
+  // WhatsApp one-time codes: each send is a billed message. The routes also
+  // count sends in phone_otp_sends for their cooldown and error messages, but
+  // that count is read before the send is recorded, so a burst of parallel
+  // requests all saw room. These are the same daily caps, taken atomically.
+  whatsappOtpPerUser: { max: 5, windowSec: 24 * 60 * 60 },
+  whatsappOtpPerPhone: { max: 5, windowSec: 24 * 60 * 60 },
+  whatsappOtpPerGuestIp: { max: 5, windowSec: 24 * 60 * 60 },
 } satisfies Record<string, Limit>;
 
 /** Events for `key` in the current window. */
@@ -88,6 +95,51 @@ export async function takeAll(db: D1Database, limits: [key: string, limit: Limit
     if (!(await take(db, key, limit))) return false;
   }
   return true;
+}
+
+/**
+ * Limit wrong guesses at a secret (a password) without a gap between the
+ * check and the count. underLimit() followed, after a slow password hash, by
+ * recordEvent() lets a burst of parallel guesses all read "under the limit"
+ * before any of them is counted. This takes a slot in every limit up front,
+ * atomically, and returns a release() to call when the guess turns out to be
+ * right, so only failures stay counted. Null means a limit is already spent.
+ */
+export async function reserveAttempt(
+  db: D1Database,
+  limits: [key: string, limit: Limit][],
+): Promise<(() => Promise<void>) | null> {
+  for (const [key, limit] of limits) {
+    if (!(await underLimit(db, key, limit))) return null;
+  }
+  const taken: string[] = [];
+  const release = async () => {
+    for (const key of taken) {
+      await db
+        .prepare(
+          `DELETE FROM rate_events WHERE rowid IN
+             (SELECT rowid FROM rate_events WHERE key = ? ORDER BY created_at DESC LIMIT 1)`,
+        )
+        .bind(key)
+        .run();
+    }
+  };
+  for (const [key, limit] of limits) {
+    if (!(await take(db, key, limit))) {
+      await release();
+      return null;
+    }
+    taken.push(key);
+  }
+  return release;
+}
+
+/** The two limits every password check shares: per targeted account and per caller. */
+export function passwordGuessLimits(req: NextRequest | Request, email: string): [string, Limit][] {
+  return [
+    [`login:ip:${clientIp(req)}`, LIMITS.loginPerIp],
+    [`login:email:${email.toLowerCase()}`, LIMITS.loginPerEmail],
+  ];
 }
 
 /**
