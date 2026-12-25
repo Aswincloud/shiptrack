@@ -27,6 +27,12 @@ describe("deliveryOutcome", () => {
     }
   });
 
+  it("is not fooled by RTO or 'return' as a place or a name", () => {
+    for (const text of ["Delivered - Area : RTO", "Delivered at Madurai RTO Office", "Delivered Successfully delivered at RTO Colony", "Delivered - Received by Returns Desk"]) {
+      expect(deliveryOutcome(text), text).toBe("delivered");
+    }
+  });
+
   it("reads the end of a return as returned", () => {
     for (const text of ["RTO Delivered", "RTO - Delivered to shipper", "Shipment delivered back to shipper", "Returned and delivered to origin", "Return Delivered"]) {
       expect(deliveryOutcome(text), text).toBe("returned");

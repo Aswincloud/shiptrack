@@ -77,7 +77,8 @@ function mapStatus(statusType: string | undefined, status: string | undefined): 
 
   if (isFailedAttempt(t)) return "exception";
   if (t.includes("rto") || t.includes("returned") || t.includes("return to")) return "returned";
-  if (deliveryOutcome(t) === "delivered") return "delivered";
+  const outcome = deliveryOutcome(t);
+  if (outcome) return outcome;
   // Last-leg phrases only. A bare "dispatched" / "outscan" is a parcel leaving
   // a hub (see the Shiprocket note on Blue Dart's "outscanned to network") and
   // falls through to in_transit below.

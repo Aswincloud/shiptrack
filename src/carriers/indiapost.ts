@@ -36,13 +36,15 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 function mapStatus(text: string, code: string): ShipmentStatus {
   const t = text.toLowerCase();
+  // India Post's own event code settles it, unless the text says outright that
+  // the item was not delivered.
+  if (code === "ITEM_DELIVERY" && !/undelivered|not delivered/.test(t)) return "delivered";
   if (isAwaitingPickup(t)) return "pending";
   // Before the delivered rule: "Item Not Delivered - Door Locked" used to read
   // as delivered, which ends the watch.
   if (isFailedAttempt(t)) return "exception";
   const outcome = deliveryOutcome(t);
   if (outcome) return outcome;
-  if (code === "ITEM_DELIVERY") return "delivered";
   if (t.includes("out for delivery") || t.includes("taken out for delivery")) return "out_for_delivery";
   if (t.includes("returned") || t.includes("return to")) return "returned";
   if (

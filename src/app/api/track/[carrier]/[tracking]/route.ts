@@ -34,6 +34,11 @@ export async function GET(
     if (err instanceof CarrierError) {
       return NextResponse.json({ error: err.code, message: err.message }, { status: err.status });
     }
+    // carrierFetch() wraps a timeout while connecting; one that fires while the
+    // body is still arriving surfaces here from res.text()/res.json().
+    if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+      return NextResponse.json({ error: "upstream_error", message: `${carrier.name} did not answer in time` }, { status: 504 });
+    }
     return NextResponse.json({ error: "internal_error" }, { status: 500 });
   }
 }

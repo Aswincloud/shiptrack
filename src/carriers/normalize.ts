@@ -119,7 +119,12 @@ export function isAwaitingPickup(text: string): boolean {
 // Returns "delivered" only for a delivery to the recipient, "returned" for a
 // completed return, and null when the text doesn't report a delivery at all
 // (leaving the mapper's other rules to read it).
-const RETURN_LEG = /\brto\b|\breturn|back to (?:the )?(?:shipper|sender|origin|consignor|seller|merchant)/;
+//
+// The return marker has to sit next to the verb. Scan text often carries a
+// place or a name ("Delivered - Area : RTO", "Delivered at RTO Colony"), and
+// a bare "rto" or "return" anywhere would turn those deliveries into returns.
+const RETURN_LEG =
+  /\b(?:rto|return(?:ed)?)\b[\s:,-]*(?:and )?delivered|delivered (?:back )?to (?:the )?(?:shipper|sender|origin|consignor|seller|merchant)\b|delivered back\b/;
 // "be delivered" is always modal or future ("will be", "to be", "could not
 // be"); a delivery that happened reads "delivered" or "has been delivered".
 const NOT_DELIVERED = /undelivered|not delivered|\bbe delivered\b|not (?:yet )?been delivered|n't been delivered/;
