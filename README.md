@@ -390,8 +390,9 @@ Blue Dart watches can't get the scraper rate-limited.
 
 A watch whose poll fails (carrier error, upstream outage, AWB the carrier
 doesn't know yet) backs off exponentially: its interval is multiplied by
-2^`poll_failures`, capped at 96x — one fetch a day at the 15-minute minimum.
-The counter resets on the next successful poll.
+2^`poll_failures`, capped at 96x and at one day (`MAX_POLL_BACKOFF_SECONDS`),
+so a failing watch settles at one fetch a day whatever interval its owner
+picked. The counter resets on the next successful poll.
 
 That doubling is wrong for the one watch it hits hardest: the pre-watch
 registered *because* the carrier didn't know the number yet. Every poll fails

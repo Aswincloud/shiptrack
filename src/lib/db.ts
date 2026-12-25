@@ -122,6 +122,14 @@ export const POLL_TICK_GRACE_SECONDS = 60;
 // day (96 * 15 min = 24 h) instead of hammering the carrier every tick.
 export const MAX_POLL_BACKOFF_MULTIPLIER = 96;
 
+// The multiplier alone only means "a day" at the 15-minute minimum. A watch
+// set to check hourly would back off to 4 days, and one set to 12 hours to 48
+// days — longer than DEAD_WATCH_SECONDS — so a carrier outage of a day or two
+// left slow-interval watches silent for a week or more after it ended. The
+// backed-off interval is therefore also capped at one day, or at the watch's
+// own interval when that is longer (it never is today: the maximum is 12 h).
+export const MAX_POLL_BACKOFF_SECONDS = 24 * 60 * 60;
+
 // Exception to that backoff, for the case it fits worst: a watch registered
 // *because* the carrier didn't know the number yet. Every poll fails until the
 // shipment is ingested, so the plain doubling would be at 8h by the time it
@@ -680,7 +688,9 @@ export async function listDueWatches(
   // Failing watches back off: the interval is multiplied by 2^poll_failures,
   // capped at MAX_POLL_BACKOFF_MULTIPLIER. SQLite has no POWER(), but it does
   // have a bit-shift, and 1 << 7 already exceeds the cap, so the inner MIN
-  // keeps the shift bounded and the outer MIN applies the cap.
+  // keeps the shift bounded and the outer MIN applies the cap. The result is
+  // then held to MAX_POLL_BACKOFF_SECONDS (or the watch's own interval), so a
+  // slow-interval watch can't back off for weeks.
   //
   // A watch that has never scanned and is still inside its fast window is the
   // exception (see UNSCANNED_FAST_WINDOW_SECONDS): the backed-off interval is
@@ -698,7 +708,8 @@ export async function listDueWatches(
                         AND (? - COALESCE(confirmed_at, created_at)) < ?
                    THEN MIN(poll_interval_seconds * MIN(1 << MIN(poll_failures, 7), ?),
                             MAX(poll_interval_seconds, ?))
-                   ELSE poll_interval_seconds * MIN(1 << MIN(poll_failures, 7), ?)
+                   ELSE MIN(poll_interval_seconds * MIN(1 << MIN(poll_failures, 7), ?),
+                            MAX(poll_interval_seconds, ?))
                  END - ?)
        ORDER BY last_polled_at ASC NULLS FIRST
        LIMIT ?`,
@@ -710,6 +721,7 @@ export async function listDueWatches(
       MAX_POLL_BACKOFF_MULTIPLIER,
       UNSCANNED_MAX_INTERVAL_SECONDS,
       MAX_POLL_BACKOFF_MULTIPLIER,
+      MAX_POLL_BACKOFF_SECONDS,
       POLL_TICK_GRACE_SECONDS,
       batchSize,
     )
