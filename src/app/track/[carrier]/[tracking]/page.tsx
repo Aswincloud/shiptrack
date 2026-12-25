@@ -109,7 +109,10 @@ export default async function PublicTrackPage({ params }: { params: Promise<Para
       ? "No tracking information found for this shipment."
       : error === "rate_limited"
         ? LOOKUP_LIMITED_MESSAGE
-        : "Couldn't load tracking right now. Try again shortly.";
+        : error === "invalid_input"
+          ? // A mistyped or truncated link: retrying can never help, so don't suggest it.
+            `That doesn't look like a ${carrier.name} tracking number. Check the number and try again.`
+          : "Couldn't load tracking right now. Try again shortly.";
 
   return (
     <Shell>

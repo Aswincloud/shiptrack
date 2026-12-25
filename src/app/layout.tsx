@@ -254,10 +254,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
         <Script id="chatwoot-init" strategy="afterInteractive">
           {`
-            (function init() {
-              if (!window.chatwootSDK) { setTimeout(init, 100); return; }
+            // Give up after ~30s: with the SDK blocked (ad blocker, offline)
+            // this used to wake the page ten times a second for as long as
+            // the tab stayed open.
+            (function init(tries) {
+              if (!window.chatwootSDK) { if (tries < 300) setTimeout(init, 100, tries + 1); return; }
               window.chatwootSDK.run({ websiteToken: "${CHATWOOT_WEBSITE_TOKEN}", baseUrl: "${CHATWOOT_BASE_URL}" });
-            })();
+            })(0);
           `}
         </Script>
       </body>
