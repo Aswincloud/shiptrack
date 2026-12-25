@@ -88,29 +88,52 @@ function WatchRow({
   const [email, setEmail] = useState(w.email);
   const [intervalSeconds, setIntervalSeconds] = useState<number>(w.pollIntervalSeconds);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   async function save() {
-    setSaving(true);
     const body: Record<string, unknown> = {};
     if (label !== (w.label ?? "")) body.label = label || null;
     if (email !== w.email) body.email = email;
     if (intervalSeconds !== w.pollIntervalSeconds) body.pollIntervalSeconds = intervalSeconds;
-    const res = await fetch(`/api/watches/${encodeURIComponent(w.id)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    setSaving(false);
-    if (!res.ok) return;
-    // Repointing the watch at someone else's address parks it until they
-    // confirm — reflect that instead of leaving the row looking active.
-    const body2 = (await res.json().catch(() => ({}))) as { pendingConfirmation?: boolean };
-    onSave({
-      label: label || null,
-      email,
-      pollIntervalSeconds: intervalSeconds,
-      ...(body2.pendingConfirmation ? { status: "pending" } : {}),
-    });
+    // Nothing changed: the API has nothing to update and would answer "not found".
+    if (Object.keys(body).length === 0) {
+      onCloseEdit();
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const res = await fetch(`/api/watches/${encodeURIComponent(w.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const reply = (await res.json().catch(() => ({}))) as { pendingConfirmation?: boolean; error?: string };
+      if (!res.ok) {
+        // A refused save used to leave the row sitting in edit mode with no
+        // word of why, and a dropped connection left the button on "…" for good.
+        setSaveError(
+          reply.error === "invalid_input"
+            ? "Check the email address and try again."
+            : reply.error === "send_failed"
+              ? "Saved, but the confirmation email to that address couldn't be sent. Save again to retry."
+              : "Couldn't save. Try again.",
+        );
+        return;
+      }
+      // Repointing the watch at someone else's address parks it until they
+      // confirm — reflect that instead of leaving the row looking active.
+      onSave({
+        label: label || null,
+        email,
+        pollIntervalSeconds: intervalSeconds,
+        ...(reply.pendingConfirmation ? { status: "pending" } : {}),
+      });
+    } catch {
+      setSaveError("Network error. Try again.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   // For both 'cancelled' (user) and 'completed' (poller saw delivered/returned)
@@ -158,6 +181,11 @@ function WatchRow({
             {saving ? "…" : "Save"}
           </button>
           <button type="button" onClick={onCloseEdit} style={{ ...buttonGhostStyle, padding: "7px 14px", fontSize: 13 }}>Cancel</button>
+          {saveError && (
+            <div role="alert" style={{ color: "var(--danger)", fontSize: 12, marginTop: 6, whiteSpace: "normal", flexBasis: "100%" }}>
+              {saveError}
+            </div>
+          )}
         </td>
       </tr>
     );
@@ -192,7 +220,7 @@ function WatchRow({
           </div>
         )}
         {purgeDaysLeft !== null && (
-          <div style={{ color: "var(--muted-soft)", fontSize: 11, marginTop: 3 }}>
+          <div style={{ color: "var(--muted)", fontSize: 11, marginTop: 3 }}>
             auto-removes in {purgeDaysLeft === 0 ? "<1 day" : `${purgeDaysLeft} day${purgeDaysLeft === 1 ? "" : "s"}`}
           </div>
         )}

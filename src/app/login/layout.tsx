@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Sign in",
-  description: "Sign in to ShipTrack to manage Blue Dart shipment alerts.",
+  description: "Sign in to ShipTrack to manage your shipment alerts.",
   alternates: { canonical: "/login" },
 };
 

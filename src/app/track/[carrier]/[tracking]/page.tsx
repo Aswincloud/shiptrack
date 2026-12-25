@@ -203,7 +203,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <h1 style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", marginBottom: 4 }}>
         Shipment tracking
       </h1>
-      <p style={{ color: "var(--muted)", fontSize: 14, margin: "0 0 24px" }}>
+      <p style={{ color: "var(--muted-on-bg)", fontSize: 14, margin: "0 0 24px" }}>
         Shared via <Link href="/">ShipTrack</Link>
       </p>
       {children}

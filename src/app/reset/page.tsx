@@ -53,7 +53,7 @@ function ResetInner() {
   return (
     <main style={pageWrapStyle}>
       <h1 style={{ fontSize: 28, fontWeight: 700, marginBottom: 6, letterSpacing: "-0.02em" }}>Reset password</h1>
-      <p style={{ color: "var(--muted)", margin: "0 0 28px", fontSize: 15 }}>Choose a new password.</p>
+      <p style={{ color: "var(--muted-on-bg)", margin: "0 0 28px", fontSize: 15 }}>Choose a new password.</p>
       {done ? (
         <div style={cardStyle}>
           <p style={{ margin: 0 }}>Password updated. Redirecting to sign in…</p>
@@ -68,6 +68,7 @@ function ResetInner() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="New password"
+              aria-label="New password"
               style={{ ...inputStyle, width: "100%" }}
               autoComplete="new-password"
             />
@@ -76,7 +77,7 @@ function ResetInner() {
           <button type="submit" disabled={submitting} style={buttonStyle}>
             {submitting ? "Saving…" : "Update password"}
           </button>
-          {error && <div style={{ color: "var(--danger)", fontSize: 13 }}>{error}</div>}
+          {error && <div role="alert" style={{ color: "var(--danger)", fontSize: 13 }}>{error}</div>}
         </form>
       )}
     </main>

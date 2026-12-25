@@ -51,7 +51,7 @@ export function SettingsClient(props: Props) {
       <h1 style={{ fontSize: 28, fontWeight: 700, marginBottom: 6, letterSpacing: "-0.02em" }}>
         Account settings
       </h1>
-      <p style={{ color: "var(--muted)", margin: "0 0 28px", fontSize: 15 }}>
+      <p style={{ color: "var(--muted-on-bg)", margin: "0 0 28px", fontSize: 15 }}>
         Manage your profile, password, and account.
       </p>
 
@@ -162,8 +162,8 @@ function ProfileSection({
           unnests them, which would route the "Submit request" button to the
           wrong handler — exactly the bug we hit). */}
       <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 16 }}>
-        <label style={labelStyle}>Email</label>
-        <input value={email} disabled style={{ ...inputStyle, opacity: 0.7 }} />
+        <label style={labelStyle} htmlFor="settings-account-email">Email</label>
+        <input id="settings-account-email" value={email} disabled style={{ ...inputStyle, opacity: 0.7 }} />
         {!showEmailForm ? (
           <button
             type="button"
@@ -239,7 +239,7 @@ function ProfileSection({
           </div>
         )}
         {emailFeedback && (
-          <span style={{ fontSize: 13, marginTop: 6, color: emailFeedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
+          <span role={emailFeedback.kind === "ok" ? "status" : "alert"} style={{ fontSize: 13, marginTop: 6, color: emailFeedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
             {emailFeedback.text}
           </span>
         )}
@@ -262,7 +262,7 @@ function ProfileSection({
             {saving ? "Saving…" : "Save profile"}
           </button>
           {feedback && (
-            <span style={{ fontSize: 13, color: feedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
+            <span role={feedback.kind === "ok" ? "status" : "alert"} style={{ fontSize: 13, color: feedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
               {feedback.text}
             </span>
           )}
@@ -381,7 +381,7 @@ function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
             {saving ? "Saving…" : hasPassword ? "Update password" : "Set password"}
           </button>
           {feedback && (
-            <span style={{ fontSize: 13, color: feedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
+            <span role={feedback.kind === "ok" ? "status" : "alert"} style={{ fontSize: 13, color: feedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
               {feedback.text}
             </span>
           )}
@@ -477,7 +477,7 @@ function DangerSection({ hasPassword }: { hasPassword: boolean }) {
               />
             </label>
           )}
-          {error && <div style={{ fontSize: 13, color: "var(--danger)" }}>{error}</div>}
+          {error && <div role="alert" style={{ fontSize: 13, color: "var(--danger)" }}>{error}</div>}
           <div style={{ display: "flex", gap: 8 }}>
             <button
               type="submit"
@@ -682,7 +682,7 @@ function WhatsAppSection({ initial }: { initial: WhatsAppStatus }) {
       )}
 
       {feedback && (
-        <p style={{ margin: "12px 0 0", fontSize: 13, color: feedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
+        <p role={feedback.kind === "ok" ? "status" : "alert"} style={{ margin: "12px 0 0", fontSize: 13, color: feedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
           {feedback.text}
         </p>
       )}
@@ -878,7 +878,7 @@ function ApiKeysSection({ initial, max, appUrl }: { initial: ApiKeySummary[]; ma
       )}
 
       {feedback && (
-        <p style={{ marginTop: 12, fontSize: 13, color: feedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
+        <p role={feedback.kind === "ok" ? "status" : "alert"} style={{ marginTop: 12, fontSize: 13, color: feedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
           {feedback.text}
         </p>
       )}

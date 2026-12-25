@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { inputStyle, buttonStyle, buttonGhostStyle, cardStyle, pageWrapStyle } from "../styles";
 import { PasswordStrength } from "../components/PasswordStrength";
@@ -63,6 +64,7 @@ function VerifyInner({ email }: { email: string }) {
         clearSignupPassword(email);
         setVerified(true);
         router.push("/dashboard");
+        router.refresh(); // header: signed-in links (see login)
         return;
       }
       const body = await res.json().catch(() => ({}));
@@ -141,7 +143,7 @@ function VerifyInner({ email }: { email: string }) {
   return (
     <main style={pageWrapStyle}>
       <h1 style={{ fontSize: 28, fontWeight: 700, marginBottom: 6, letterSpacing: "-0.02em" }}>Verify your email</h1>
-      <p style={{ color: "var(--muted)", margin: "0 0 28px", fontSize: 15 }}>
+      <p style={{ color: "var(--muted-on-bg)", margin: "0 0 28px", fontSize: 15 }}>
         We sent a 6-digit code to <strong style={{ color: "var(--fg)" }}>{email}</strong>.
         {askPassword && " Enter it and choose the password for your account."}
       </p>
@@ -210,6 +212,22 @@ const labelStyle: React.CSSProperties = {
 // over for one address can never be sent with another address's code.
 function VerifyForEmail() {
   const email = useSearchParams().get("email") ?? "";
+  // Opened without an address (a bookmarked or hand-typed /verify): there is
+  // no code to check against, and the page used to read "We sent a 6-digit
+  // code to ." with a form that could only fail.
+  if (!email.trim()) {
+    return (
+      <main style={pageWrapStyle}>
+        <h1 style={{ fontSize: 28, fontWeight: 700, marginBottom: 6, letterSpacing: "-0.02em" }}>Verify your email</h1>
+        <div style={cardStyle}>
+          <p style={{ margin: 0 }}>
+            This page needs the address you signed up with. <Link href="/login">Sign in</Link> and we&apos;ll send
+            a fresh code, or <Link href="/signup">create an account</Link>.
+          </p>
+        </div>
+      </main>
+    );
+  }
   return <VerifyInner key={email} email={email} />;
 }
 

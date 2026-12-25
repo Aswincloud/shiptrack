@@ -112,11 +112,12 @@ export function AddWatchModal({
     <div
       role="dialog"
       aria-modal="true"
+      aria-labelledby="add-watch-title"
       onClick={onClose}
       style={{
         position: "fixed",
         inset: 0,
-        background: "rgba(15,23,42,0.45)",
+        background: "var(--overlay)",
         backdropFilter: "blur(2px)",
         display: "flex",
         alignItems: "flex-start",
@@ -131,8 +132,8 @@ export function AddWatchModal({
         style={{ ...cardStyle, maxWidth: 480, width: "100%", marginTop: 40, padding: 0, overflow: "hidden" }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "18px 24px", borderBottom: "1px solid var(--border)" }}>
-          <div style={{ fontWeight: 600, fontSize: 16 }}>Watch an AWB</div>
-          <button type="button" onClick={onClose} aria-label="Close" style={{ ...buttonGhostStyle, padding: "4px 10px", fontSize: 18, lineHeight: 1 }}>×</button>
+          <div id="add-watch-title" style={{ fontWeight: 600, fontSize: 16 }}>Watch an AWB</div>
+          <button type="button" onClick={onClose} aria-label="Close" style={{ ...buttonGhostStyle, padding: "8px 14px", fontSize: 18, lineHeight: 1 }}>×</button>
         </div>
         <form onSubmit={submit} style={{ padding: "20px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
           <label style={addLabel}>
@@ -162,11 +163,12 @@ export function AddWatchModal({
               onChange={(e) => setTracking(e.target.value)}
               placeholder="Enter AWB number"
               required
+              autoFocus
               style={inputStyle}
             />
           </label>
           <label style={addLabel}>
-            Label <span style={{ color: "var(--muted-soft)", fontWeight: 400 }}>(optional)</span>
+            Label <span style={{ color: "var(--muted)", fontWeight: 400 }}>(optional)</span>
             <input
               value={label}
               onChange={(e) => setLabel(e.target.value)}
@@ -189,7 +191,7 @@ export function AddWatchModal({
             Check every
             <IntervalPicker value={interval} onChange={setIntervalState} style={{ width: "100%" }} />
           </label>
-          {error && <div style={{ fontSize: 13, color: "var(--danger)" }}>{error}</div>}
+          {error && <div role="alert" style={{ fontSize: 13, color: "var(--danger)" }}>{error}</div>}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 4 }}>
             <button type="button" onClick={onClose} style={{ ...buttonGhostStyle, padding: "9px 16px", fontSize: 14 }}>
               Cancel

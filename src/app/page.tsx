@@ -255,7 +255,8 @@ export default function Home() {
         </span>
         <h1
           style={{
-            fontSize: 44,
+            // Fixed 44px took four lines on a 320px phone.
+            fontSize: "clamp(32px, 9vw, 44px)",
             fontWeight: 800,
             margin: "0 0 12px",
             letterSpacing: "-0.03em",
@@ -268,7 +269,7 @@ export default function Home() {
         >
           Track shipments,<br />get instant alerts
         </h1>
-        <p style={{ color: "var(--muted)", margin: 0, fontSize: 16, maxWidth: 480, marginInline: "auto" }}>
+        <p style={{ color: "var(--muted-on-bg)", margin: 0, fontSize: 16, maxWidth: 480, marginInline: "auto" }}>
           Paste a tracking or AWB number from Blue Dart, Delhivery, DTDC, Amazon
           Shipping, Ekart and {CARRIER_IDS.length - 5} more couriers to see live status, then opt
           in to alerts when it changes.
@@ -431,17 +432,17 @@ export default function Home() {
         </>
       )}
 
-      <footer style={{ marginTop: 64, textAlign: "center", color: "var(--muted)", fontSize: 13 }}>
+      <footer style={{ marginTop: 64, textAlign: "center", color: "var(--muted-on-bg)", fontSize: 13 }}>
         <div style={{ display: "flex", justifyContent: "center", gap: 14, flexWrap: "wrap", marginBottom: 10 }}>
-          <Link href="/faq" style={{ color: "var(--muted)" }}>FAQ</Link>
-          <span style={{ color: "var(--muted-soft)" }}>·</span>
-          <Link href="/privacy" style={{ color: "var(--muted)" }}>Privacy</Link>
-          <span style={{ color: "var(--muted-soft)" }}>·</span>
-          <Link href="/terms" style={{ color: "var(--muted)" }}>Terms</Link>
-          <span style={{ color: "var(--muted-soft)" }}>·</span>
-          <a href="https://github.com/Aswincloud/shiptrack" style={{ color: "var(--muted)" }}>GitHub</a>
+          <Link href="/faq" style={{ color: "var(--muted-on-bg)" }}>FAQ</Link>
+          <span style={{ color: "var(--muted-on-bg)" }}>·</span>
+          <Link href="/privacy" style={{ color: "var(--muted-on-bg)" }}>Privacy</Link>
+          <span style={{ color: "var(--muted-on-bg)" }}>·</span>
+          <Link href="/terms" style={{ color: "var(--muted-on-bg)" }}>Terms</Link>
+          <span style={{ color: "var(--muted-on-bg)" }}>·</span>
+          <a href="https://github.com/Aswincloud/shiptrack" style={{ color: "var(--muted-on-bg)" }}>GitHub</a>
         </div>
-        <div>MIT licensed · made by <a href="mailto:aswin@aswincloud.com" style={{ color: "var(--muted)" }}>Aswin</a></div>
+        <div>MIT licensed · made by <a href="mailto:aswin@aswincloud.com" style={{ color: "var(--muted-on-bg)" }}>Aswin</a></div>
       </footer>
     </main>
     </>

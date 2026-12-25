@@ -38,9 +38,12 @@ export function DashboardClient({
 
   async function cancelWatch(id: string) {
     if (!confirm("Stop alerts for this shipment?")) return;
-    const res = await fetch(`/api/watches/${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (res.ok) {
+    const res = await fetch(`/api/watches/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
+    if (res?.ok) {
       setWatches((ws) => ws.map((w) => (w.id === id ? { ...w, status: "cancelled" } : w)));
+    } else {
+      // Otherwise the row just stayed put and the alerts kept coming.
+      alert("Couldn't stop alerts for this shipment. Please try again.");
     }
   }
 
@@ -178,6 +181,8 @@ export function DashboardClient({
           onClick={async () => {
             await fetch("/api/auth/logout", { method: "POST" });
             router.push("/");
+            // Re-render the header for the new signed-out state (see login).
+            router.refresh();
           }}
         >
           Sign out

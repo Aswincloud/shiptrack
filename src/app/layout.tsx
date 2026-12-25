@@ -114,7 +114,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            padding: "16px 24px",
+            gap: 8,
+            padding: "16px clamp(12px, 4vw, 24px)",
             borderBottom: "1px solid var(--border)",
             background: "var(--nav-bg)",
             backdropFilter: "blur(12px)",
@@ -136,6 +137,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               color: "var(--fg)",
               textDecoration: "none",
               letterSpacing: "-0.02em",
+              whiteSpace: "nowrap",
             }}
           >
             <span
@@ -158,7 +160,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </span>
             ShipTrack
           </Link>
-          <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+          <div style={{ display: "flex", gap: 4, alignItems: "center", whiteSpace: "nowrap" }}>
             {signedIn ? (
               <>
                 <Link
