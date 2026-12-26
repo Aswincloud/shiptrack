@@ -44,7 +44,7 @@ export default function SignupPage() {
   return (
     <main style={pageWrapStyle}>
       <h1 style={{ fontSize: 28, fontWeight: 700, marginBottom: 6, letterSpacing: "-0.02em" }}>Create account</h1>
-      <p style={{ color: "var(--muted)", margin: "0 0 28px", fontSize: 15 }}>
+      <p style={{ color: "var(--muted-on-bg)", margin: "0 0 28px", fontSize: 15 }}>
         Sign up to track shipments and get alerts.
       </p>
       <SsoButtons verb="Sign up" />
@@ -77,9 +77,9 @@ export default function SignupPage() {
         <button type="submit" disabled={submitting} style={buttonStyle}>
           {submitting ? "Creating…" : "Create account"}
         </button>
-        {error && <div style={{ color: "var(--danger)", fontSize: 13 }}>{error}</div>}
+        {error && <div role="alert" style={{ color: "var(--danger)", fontSize: 13 }}>{error}</div>}
       </form>
-      <p style={{ marginTop: 16, color: "var(--muted)", fontSize: 14 }}>
+      <p style={{ marginTop: 16, color: "var(--muted-on-bg)", fontSize: 14 }}>
         Already have an account? <Link href="/login">Sign in</Link>
       </p>
     </main>

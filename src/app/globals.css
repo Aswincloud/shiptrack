@@ -11,8 +11,15 @@
   --fg-soft: #1e293b;
   --muted: #64748b;
   --muted-soft: #94a3b8;
-  --accent: #6366f1;
-  --accent-hover: #4f46e5;
+  /* Secondary text that sits straight on the page backdrop rather than on a
+     card. --muted is tuned for white; on the coloured gradient it drops to
+     about 2.5:1. */
+  --muted-on-bg: #334155;
+  /* Text tokens (accent, success, danger, warning, info) are the darkest step
+     that still reads as the same hue: each is at least 4.5:1 on the card and
+     on its own tinted background. The lighter indigo stays in the gradients. */
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
   --accent-soft: #eef2ff;
   --accent-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
   --accent-gradient-hover: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
@@ -24,16 +31,16 @@
   --shadow-md: 0 6px 16px -2px rgba(15, 23, 42, 0.10), 0 2px 4px -2px rgba(15, 23, 42, 0.06);
   --shadow-lg: 0 14px 32px -6px rgba(15, 23, 42, 0.14), 0 6px 12px -4px rgba(15, 23, 42, 0.08);
   --shadow-glow: 0 0 0 4px rgba(99, 102, 241, 0.18);
-  --success: #059669;
+  --success: #047857;
   --success-bg: #ecfdf5;
   --success-border: #a7f3d0;
-  --danger: #e11d48;
+  --danger: #be123c;
   --danger-bg: #fff1f2;
   --danger-border: #fecdd3;
-  --warning: #d97706;
+  --warning: #b45309;
   --warning-bg: #fffbeb;
   --warning-border: #fde68a;
-  --info: #0284c7;
+  --info: #0369a1;
   --info-bg: #f0f9ff;
   --info-border: #bae6fd;
   --neutral-bg: #f1f5f9;
@@ -72,6 +79,7 @@
     --fg-soft: #cbd5e1;
     --muted: #94a3b8;
     --muted-soft: #64748b;
+    --muted-on-bg: #94a3b8;
     --accent: #818cf8;
     --accent-hover: #a5b4fc;
     --accent-soft: rgba(99, 102, 241, 0.18);
@@ -125,6 +133,7 @@
   --fg-soft: #cbd5e1;
   --muted: #94a3b8;
   --muted-soft: #64748b;
+  --muted-on-bg: #94a3b8;
   --accent: #818cf8;
   --accent-hover: #a5b4fc;
   --accent-soft: rgba(99, 102, 241, 0.18);
@@ -219,6 +228,19 @@ a:hover {
 
 button {
   font-family: inherit;
+}
+
+/* Buttons are styled inline, so without this a disabled one ("Track" with an
+   empty box, "Save" mid-request) looked exactly like a live one. */
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed !important;
+}
+
+/* The browser default placeholder grey is under 4:1 on the dark card. */
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 input, select, textarea {

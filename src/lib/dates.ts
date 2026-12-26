@@ -17,6 +17,17 @@ const MONTHS: Record<string, number> = {
   jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11,
 };
 
+const MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+
+// A month by abbreviation or full name; undefined for anything else, so
+// "09 Octopus 2026" is not quietly read as October.
+function monthIndex(word: string): number | undefined {
+  const w = word.toLowerCase();
+  if (w in MONTHS) return MONTHS[w];
+  const full = MONTH_NAMES.indexOf(w);
+  return full >= 0 ? full : undefined;
+}
+
 function fromIst(y: number, mo: number, d: number, h = 0, mi = 0, s = 0): number {
   return Date.UTC(y, mo, d, h, mi, s) - IST_OFFSET_MIN * 60_000;
 }
@@ -29,11 +40,11 @@ function applyMeridiem(h: number, ampm?: string): number {
   return h;
 }
 
-const TIME = String.raw`(?:[ ,T]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?)?`;
+const TIME = String.raw`(?:[ ,T]+(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?\s*(am|pm)?)?`;
 // DD-MM-YYYY, DD/MM/YYYY, DD.MM.YYYY
 const RE_DMY_NUM = new RegExp(String.raw`^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})${TIME}$`, "i");
-// DD-MMM-YYYY, DD MMM YYYY, DD MMM, YYYY
-const RE_DMY_MON = new RegExp(String.raw`^(\d{1,2})[-\s]([A-Za-z]{3,4})[-\s,]+(\d{4})${TIME}$`, "i");
+// DD-MMM-YYYY, DD MMM YYYY, DD MMM, YYYY, DD Month YYYY
+const RE_DMY_MON = new RegExp(String.raw`^(\d{1,2})[-\s]([A-Za-z]{3,9})[-\s,]+(\d{4})${TIME}$`, "i");
 // MMM DD, YYYY (Amazon)
 const RE_MDY_MON = new RegExp(String.raw`^([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})${TIME}$`, "i");
 // YYYY-MM-DD HH:mm[:ss] (no zone)
@@ -64,12 +75,13 @@ export function parseCarrierDate(raw: string | undefined | null): Date | null {
     return new Date(fromIst(+m[3], +m[2] - 1, +m[1], applyMeridiem(+(m[4] ?? 0), m[7]), +(m[5] ?? 0), +(m[6] ?? 0)));
   }
   if ((m = s.match(RE_DMY_MON))) {
-    const mo = MONTHS[m[2].toLowerCase().slice(0, 4)] ?? MONTHS[m[2].toLowerCase().slice(0, 3)];
+    // "Sep", "Sept" or the full name ("09 October 2026", Blue Dart's expected date).
+    const mo = monthIndex(m[2]);
     if (mo === undefined) return null;
     return new Date(fromIst(+m[3], mo, +m[1], applyMeridiem(+(m[4] ?? 0), m[7]), +(m[5] ?? 0), +(m[6] ?? 0)));
   }
   if ((m = s.match(RE_MDY_MON))) {
-    const mo = MONTHS[m[1].toLowerCase().slice(0, 3)];
+    const mo = monthIndex(m[1]);
     if (mo === undefined) return null;
     return new Date(fromIst(+m[3], mo, +m[2], applyMeridiem(+(m[4] ?? 0), m[7]), +(m[5] ?? 0), +(m[6] ?? 0)));
   }

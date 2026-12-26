@@ -1,11 +1,12 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { buttonStyle, cardStyle, pageWrapStyle } from "../styles";
 
 type State =
+  | { kind: "ready" }
   | { kind: "working" }
   | { kind: "ok"; email: string }
   | { kind: "error"; message: string };
@@ -13,37 +14,35 @@ type State =
 function ConfirmInner() {
   const params = useSearchParams();
   const token = params.get("token") ?? "";
-  const [state, setState] = useState<State>({ kind: "working" });
-  const ran = useRef(false); // confirm exactly once per mount
+  const [state, setState] = useState<State>(
+    token ? { kind: "ready" } : { kind: "error", message: "This link is missing its token." },
+  );
 
-  useEffect(() => {
-    if (ran.current) return;
-    ran.current = true;
-
-    if (!token) {
-      setState({ kind: "error", message: "This link is missing its token." });
-      return;
-    }
-    (async () => {
-      try {
-        const res = await fetch("/api/auth/confirm-email", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token }),
-        });
-        const body = await res.json().catch(() => ({}));
-        if (res.ok) {
-          setState({ kind: "ok", email: body.email ?? "" });
-        } else if (body.error === "email_taken") {
-          setState({ kind: "error", message: "That email is now in use by another account." });
-        } else {
-          setState({ kind: "error", message: "This confirmation link is invalid or has expired." });
-        }
-      } catch {
-        setState({ kind: "error", message: "Network error — please try again." });
+  // Nothing changes until the button is pressed. This page used to confirm as
+  // soon as it loaded, so anything that merely opened the link (a mail
+  // scanner previewing it, a mis-tap on a message the reader never asked for)
+  // moved the account onto this address. Same rule as the alert links: opening
+  // shows a button, pressing it acts.
+  async function confirm() {
+    setState({ kind: "working" });
+    try {
+      const res = await fetch("/api/auth/confirm-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setState({ kind: "ok", email: body.email ?? "" });
+      } else if (body.error === "email_taken") {
+        setState({ kind: "error", message: "That email is now in use by another account." });
+      } else {
+        setState({ kind: "error", message: "This confirmation link is invalid or has expired." });
       }
-    })();
-  }, [token]);
+    } catch {
+      setState({ kind: "error", message: "Network error. Please try again." });
+    }
+  }
 
   return (
     <main style={pageWrapStyle}>
@@ -51,8 +50,19 @@ function ConfirmInner() {
         Confirm email change
       </h1>
       <div style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: 14 }}>
+        {state.kind === "ready" && (
+          <>
+            <p style={{ margin: 0, fontSize: 15 }}>
+              Someone asked to move a ShipTrack account to this email address. If that was you, confirm it
+              below. If it wasn&apos;t, close this page and nothing will change.
+            </p>
+            <button type="button" onClick={confirm} style={buttonStyle}>
+              Yes, use this email
+            </button>
+          </>
+        )}
         {state.kind === "working" && (
-          <p style={{ color: "var(--muted)", margin: 0, fontSize: 15 }}>Confirming…</p>
+          <p role="status" style={{ color: "var(--muted)", margin: 0, fontSize: 15 }}>Confirming…</p>
         )}
         {state.kind === "ok" && (
           <>
@@ -67,7 +77,7 @@ function ConfirmInner() {
         )}
         {state.kind === "error" && (
           <>
-            <p style={{ color: "var(--danger)", margin: 0, fontSize: 15 }}>{state.message}</p>
+            <p role="alert" style={{ color: "var(--danger)", margin: 0, fontSize: 15 }}>{state.message}</p>
             <Link href="/settings" style={{ ...buttonStyle, textAlign: "center", textDecoration: "none" }}>
               Back to settings
             </Link>

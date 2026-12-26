@@ -82,3 +82,77 @@ export class CarrierError extends Error {
     this.name = "CarrierError";
   }
 }
+
+// How long one request to a courier may take. fetch() has no timeout of its
+// own, so a courier that accepted the connection and then went quiet held the
+// visitor's request open, and a poller lane with it, for as long as it liked.
+export const CARRIER_TIMEOUT_MS = 20_000;
+// The tracking relay solves a captcha (several tries) before it can answer for
+// DTDC and India Post, so those two calls get longer.
+export const RELAY_CAPTCHA_TIMEOUT_MS = 90_000;
+
+// The most a courier may send back. Tracking pages run to a few hundred KB
+// (DTDC's result page is about 250 KB); the parsers then run regexes over the
+// whole body, and a few of those take time quadratic in its length, so an
+// unbounded reply could pin a request's CPU. Anything past this is not a
+// tracking page.
+export const CARRIER_MAX_BODY_BYTES = 3 * 1024 * 1024;
+
+class BodyTooLarge extends Error {}
+
+// Read a response body, stopping (and dropping the connection) at the cap.
+async function readCapped(res: Response, maxBytes: number): Promise<ArrayBuffer> {
+  const reader = res.body!.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new BodyTooLarge();
+    }
+    chunks.push(value);
+  }
+  const buffer = new ArrayBuffer(total);
+  const out = new Uint8Array(buffer);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return buffer;
+}
+
+/**
+ * fetch() for carriers: gives up after `timeoutMs`, and reports a courier that
+ * can't be reached (timeout, DNS, reset connection) as an upstream_error like
+ * any other courier failure, instead of an unexplained 500.
+ *
+ * The body is read here, under the same timeout and capped at
+ * CARRIER_MAX_BODY_BYTES, and handed back as a fresh Response: the caller's
+ * res.text() / res.json() then can't stall or receive an oversized page.
+ */
+export async function carrierFetch(
+  carrierName: string,
+  url: string,
+  init: RequestInit = {},
+  timeoutMs: number = CARRIER_TIMEOUT_MS,
+): Promise<Response> {
+  try {
+    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    if (!res.body) return res; // 204/304, HEAD
+    const body = await readCapped(res, CARRIER_MAX_BODY_BYTES);
+    return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+  } catch (err) {
+    if (err instanceof BodyTooLarge) {
+      throw new CarrierError(`${carrierName} sent an oversized response`, "upstream_error", 502);
+    }
+    const name = err instanceof Error ? err.name : "";
+    if (name === "TimeoutError" || name === "AbortError") {
+      throw new CarrierError(`${carrierName} did not answer in time`, "upstream_error", 504);
+    }
+    throw new CarrierError(`Could not reach ${carrierName}`, "upstream_error", 502);
+  }
+}

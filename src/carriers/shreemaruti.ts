@@ -1,5 +1,5 @@
-import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult } from "./types";
-import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, hasStringFields, isAwaitingPickup } from "./normalize";
+import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult, carrierFetch } from "./types";
+import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, hasStringFields, isAwaitingPickup, deliveryOutcome } from "./normalize";
 import { validTrackingNumber } from "./validate";
 
 // Shree Maruti Courier (shreemaruti.com, Shree Maruti Integrated Logistics).
@@ -74,7 +74,8 @@ function mapStatus(category: string, text: string): ShipmentStatus {
   if (isAwaitingPickup(t)) return "pending";
   if (isFailedAttempt(t)) return "exception";
   if (t.includes("rto") || t.includes("return")) return "returned";
-  if (/\bdelivered\b/.test(t) && !/undelivered|not delivered/.test(t)) return "delivered";
+  const outcome = deliveryOutcome(t);
+  if (outcome) return outcome;
   if (t.includes("out for delivery") || t.includes("out_for_delivery")) return "out_for_delivery";
   if (/undelivered|not delivered|cancel|lost|damage/.test(t)) return "exception";
   if (/in.?transit|inscan|outscan|hub|depart|arriv|dispatch/.test(t)) return "in_transit";
@@ -167,7 +168,7 @@ export const shreemaruti: Carrier = {
       throw new CarrierError("Invalid Shree Maruti AWB format.", "invalid_input", 400);
     }
 
-    const res = await fetch(`${TRACK_URL}/${encodeURIComponent(cleaned)}`, {
+    const res = await carrierFetch("Shree Maruti", `${TRACK_URL}/${encodeURIComponent(cleaned)}`, {
       method: "GET",
       headers: {
         "User-Agent": UA,

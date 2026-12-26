@@ -122,6 +122,14 @@ export const POLL_TICK_GRACE_SECONDS = 60;
 // day (96 * 15 min = 24 h) instead of hammering the carrier every tick.
 export const MAX_POLL_BACKOFF_MULTIPLIER = 96;
 
+// The multiplier alone only means "a day" at the 15-minute minimum. A watch
+// set to check hourly would back off to 4 days, and one set to 12 hours to 48
+// days — longer than DEAD_WATCH_SECONDS — so a carrier outage of a day or two
+// left slow-interval watches silent for a week or more after it ended. The
+// backed-off interval is therefore also capped at one day, or at the watch's
+// own interval when that is longer (it never is today: the maximum is 12 h).
+export const MAX_POLL_BACKOFF_SECONDS = 24 * 60 * 60;
+
 // Exception to that backoff, for the case it fits worst: a watch registered
 // *because* the carrier didn't know the number yet. Every poll fails until the
 // shipment is ingested, so the plain doubling would be at 8h by the time it
@@ -300,6 +308,36 @@ export async function findOpenGuestWatch(
        LIMIT 1`,
     )
     .bind(email, carrier, trackingNumber, Math.max(now - CONFIRM_TTL_SECONDS, ADDRESS_BOUND_CONFIRM_SINCE))
+    .first<WatchRow>();
+  return row ?? null;
+}
+
+// The same question for a signed-in account: does it already have an in-flight
+// watch for this shipment going to this address? Without it, pressing "Notify
+// me" twice, or adding from the dashboard a shipment already watched from a
+// track page, made a second active watch, and every scan then mailed the same
+// inbox twice. A watch for a different address is not a duplicate: sending
+// one shipment's alerts to two people is a legitimate thing to want.
+//
+// A pending row counts only while young enough that its link can still be
+// good, as above, so a lapsed third-party request can simply be made again.
+export async function findOpenWatchForUser(
+  db: D1Database,
+  userId: string,
+  email: string,
+  carrier: string,
+  trackingNumber: string,
+  now: number,
+): Promise<WatchRow | null> {
+  const row = await db
+    .prepare(
+      `SELECT * FROM watches
+       WHERE user_id = ? AND lower(email) = ? AND carrier = ? AND tracking_number = ?
+         AND (status = 'active' OR (status = 'pending' AND created_at >= ?))
+       ORDER BY status = 'active' DESC, created_at DESC
+       LIMIT 1`,
+    )
+    .bind(userId, email.toLowerCase(), carrier, trackingNumber, now - CONFIRM_TTL_SECONDS)
     .first<WatchRow>();
   return row ?? null;
 }
@@ -680,7 +718,9 @@ export async function listDueWatches(
   // Failing watches back off: the interval is multiplied by 2^poll_failures,
   // capped at MAX_POLL_BACKOFF_MULTIPLIER. SQLite has no POWER(), but it does
   // have a bit-shift, and 1 << 7 already exceeds the cap, so the inner MIN
-  // keeps the shift bounded and the outer MIN applies the cap.
+  // keeps the shift bounded and the outer MIN applies the cap. The result is
+  // then held to MAX_POLL_BACKOFF_SECONDS (or the watch's own interval), so a
+  // slow-interval watch can't back off for weeks.
   //
   // A watch that has never scanned and is still inside its fast window is the
   // exception (see UNSCANNED_FAST_WINDOW_SECONDS): the backed-off interval is
@@ -698,7 +738,8 @@ export async function listDueWatches(
                         AND (? - COALESCE(confirmed_at, created_at)) < ?
                    THEN MIN(poll_interval_seconds * MIN(1 << MIN(poll_failures, 7), ?),
                             MAX(poll_interval_seconds, ?))
-                   ELSE poll_interval_seconds * MIN(1 << MIN(poll_failures, 7), ?)
+                   ELSE MIN(poll_interval_seconds * MIN(1 << MIN(poll_failures, 7), ?),
+                            MAX(poll_interval_seconds, ?))
                  END - ?)
        ORDER BY last_polled_at ASC NULLS FIRST
        LIMIT ?`,
@@ -710,6 +751,7 @@ export async function listDueWatches(
       MAX_POLL_BACKOFF_MULTIPLIER,
       UNSCANNED_MAX_INTERVAL_SECONDS,
       MAX_POLL_BACKOFF_MULTIPLIER,
+      MAX_POLL_BACKOFF_SECONDS,
       POLL_TICK_GRACE_SECONDS,
       batchSize,
     )
@@ -968,8 +1010,17 @@ export async function getPhoneOtp(db: D1Database, userId: string): Promise<Phone
   return row ?? null;
 }
 
-export async function incrementPhoneOtpAttempts(db: D1Database, userId: string): Promise<void> {
-  await db.prepare(`UPDATE phone_otp_codes SET attempts = attempts + 1 WHERE user_id = ?`).bind(userId).run();
+/**
+ * Spend one guess at the user's code, if any are left. One statement, so the
+ * cap holds under parallel guesses: reading `attempts`, comparing and then
+ * incrementing let a burst of requests all pass the comparison first.
+ */
+export async function claimPhoneOtpAttempt(db: D1Database, userId: string, max: number): Promise<boolean> {
+  const res = await db
+    .prepare(`UPDATE phone_otp_codes SET attempts = attempts + 1 WHERE user_id = ? AND attempts < ?`)
+    .bind(userId, max)
+    .run();
+  return (res.meta?.changes ?? 0) > 0;
 }
 
 export async function deletePhoneOtp(db: D1Database, userId: string): Promise<void> {
@@ -1047,12 +1098,19 @@ export async function insertGuestPhoneOtp(db: D1Database, r: Omit<GuestPhoneOtpR
   ]);
 }
 
-export async function incrementGuestPhoneOtpAttempts(db: D1Database, id: string): Promise<void> {
-  await db.prepare(`UPDATE guest_phone_otp_codes SET attempts = attempts + 1 WHERE id = ?`).bind(id).run();
+/** claimPhoneOtpAttempt for a guest code. */
+export async function claimGuestPhoneOtpAttempt(db: D1Database, id: string, max: number): Promise<boolean> {
+  const res = await db
+    .prepare(`UPDATE guest_phone_otp_codes SET attempts = attempts + 1 WHERE id = ? AND attempts < ?`)
+    .bind(id, max)
+    .run();
+  return (res.meta?.changes ?? 0) > 0;
 }
 
-export async function deleteGuestPhoneOtp(db: D1Database, id: string): Promise<void> {
-  await db.prepare(`DELETE FROM guest_phone_otp_codes WHERE id = ?`).bind(id).run();
+/** Returns whether the code was still there, so a caller can use it exactly once. */
+export async function deleteGuestPhoneOtp(db: D1Database, id: string): Promise<boolean> {
+  const res = await db.prepare(`DELETE FROM guest_phone_otp_codes WHERE id = ?`).bind(id).run();
+  return (res.meta?.changes ?? 0) > 0;
 }
 
 /** Create an active guest watch delivering to a verified WhatsApp number. */

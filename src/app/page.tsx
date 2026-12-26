@@ -6,6 +6,7 @@ import type { TrackingResult } from "@/carriers/types";
 import { AUTO_CARRIER, detectCarriers } from "@/carriers/detect";
 import { CARRIER_IDS, carrierName, isCarrierId } from "@/carriers/names";
 import { displayStatus } from "@/lib/status";
+import { LOOKUP_LIMITED_MESSAGE } from "@/lib/track-limit";
 import { inputStyle, buttonStyle, buttonGhostStyle, cardStyle, statusPillStyle } from "./styles";
 import { Timeline } from "./components/Timeline";
 import { ResultMeta } from "./components/ResultMeta";
@@ -70,6 +71,9 @@ function describeFailure(f: LookupOutcome & { ok: false }, carrierId: string): {
     case "invalid_input":
       return { msg: f.body.message ?? `That doesn't look like a valid ${name} tracking number.`, retry: false };
     case "rate_limited":
+      // Our own per-visitor cap (DTDC, India Post) is not the carrier's doing
+      // and doesn't clear in a minute, so say what the API said.
+      if (f.body.message === LOOKUP_LIMITED_MESSAGE) return { msg: LOOKUP_LIMITED_MESSAGE, retry: false };
       return { msg: `${name} is rate-limiting lookups right now. Try again in a minute.`, retry: true };
     case "upstream_error":
       return { msg: `Couldn't reach ${name} just now. Try again shortly.`, retry: true };
@@ -251,7 +255,8 @@ export default function Home() {
         </span>
         <h1
           style={{
-            fontSize: 44,
+            // Fixed 44px took four lines on a 320px phone.
+            fontSize: "clamp(32px, 9vw, 44px)",
             fontWeight: 800,
             margin: "0 0 12px",
             letterSpacing: "-0.03em",
@@ -264,7 +269,7 @@ export default function Home() {
         >
           Track shipments,<br />get instant alerts
         </h1>
-        <p style={{ color: "var(--muted)", margin: 0, fontSize: 16, maxWidth: 480, marginInline: "auto" }}>
+        <p style={{ color: "var(--muted-on-bg)", margin: 0, fontSize: 16, maxWidth: 480, marginInline: "auto" }}>
           Paste a tracking or AWB number from Blue Dart, Delhivery, DTDC, Amazon
           Shipping, Ekart and {CARRIER_IDS.length - 5} more couriers to see live status, then opt
           in to alerts when it changes.
@@ -427,17 +432,17 @@ export default function Home() {
         </>
       )}
 
-      <footer style={{ marginTop: 64, textAlign: "center", color: "var(--muted)", fontSize: 13 }}>
+      <footer style={{ marginTop: 64, textAlign: "center", color: "var(--muted-on-bg)", fontSize: 13 }}>
         <div style={{ display: "flex", justifyContent: "center", gap: 14, flexWrap: "wrap", marginBottom: 10 }}>
-          <Link href="/faq" style={{ color: "var(--muted)" }}>FAQ</Link>
-          <span style={{ color: "var(--muted-soft)" }}>·</span>
-          <Link href="/privacy" style={{ color: "var(--muted)" }}>Privacy</Link>
-          <span style={{ color: "var(--muted-soft)" }}>·</span>
-          <Link href="/terms" style={{ color: "var(--muted)" }}>Terms</Link>
-          <span style={{ color: "var(--muted-soft)" }}>·</span>
-          <a href="https://github.com/Aswincloud/shiptrack" style={{ color: "var(--muted)" }}>GitHub</a>
+          <Link href="/faq" style={{ color: "var(--muted-on-bg)" }}>FAQ</Link>
+          <span style={{ color: "var(--muted-on-bg)" }}>·</span>
+          <Link href="/privacy" style={{ color: "var(--muted-on-bg)" }}>Privacy</Link>
+          <span style={{ color: "var(--muted-on-bg)" }}>·</span>
+          <Link href="/terms" style={{ color: "var(--muted-on-bg)" }}>Terms</Link>
+          <span style={{ color: "var(--muted-on-bg)" }}>·</span>
+          <a href="https://github.com/Aswincloud/shiptrack" style={{ color: "var(--muted-on-bg)" }}>GitHub</a>
         </div>
-        <div>MIT licensed · made by <a href="mailto:aswin@aswincloud.com" style={{ color: "var(--muted)" }}>Aswin</a></div>
+        <div>MIT licensed · made by <a href="mailto:aswin@aswincloud.com" style={{ color: "var(--muted-on-bg)" }}>Aswin</a></div>
       </footer>
     </main>
     </>
@@ -498,6 +503,14 @@ function NotifyForm({
       const body = await res.json();
       if (!res.ok) {
         setStatus({ kind: "err", msg: body.message ?? body.error ?? "Failed to register watch" });
+      } else if (body.duplicate) {
+        setStatus({
+          kind: "ok",
+          msg:
+            body.status === "pending_confirmation"
+              ? `You already asked for alerts at ${email}. They start once it is confirmed from that email.`
+              : `You're already watching this shipment for ${email}.`,
+        });
       } else if (body.status === "pending_confirmation") {
         // Not your own account address — alerts don't start until whoever owns
         // that inbox clicks the confirmation link.

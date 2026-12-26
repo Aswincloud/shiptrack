@@ -4,6 +4,8 @@ import { getEnv } from "@/lib/env";
 import { readSession } from "@/lib/auth";
 import { changePassword } from "@aswincloud/auth/d1";
 import { revokeAllApiKeys } from "@/lib/api-keys";
+import { getUserById } from "@/lib/db";
+import { RATE_LIMITED, passwordGuessLimits, reserveAttempt } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +26,15 @@ export async function POST(req: NextRequest) {
   const parsed = Body.safeParse(json);
   if (!parsed.success) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
 
+  // Same failed-guess limits as login: without them a stolen session could
+  // try current passwords here without end.
+  const user = await getUserById(env.DB, sess.userId);
+  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const release = parsed.data.currentPassword
+    ? await reserveAttempt(env.DB, passwordGuessLimits(req, user.email))
+    : async () => {};
+  if (!release) return NextResponse.json(RATE_LIMITED, { status: 429 });
+
   // The flow honors the OAUTH_ONLY_HASH sentinel: OAuth-only accounts set a
   // first password without a current one (they're authed via the session).
   const r = await changePassword(env.DB, {
@@ -31,6 +42,8 @@ export async function POST(req: NextRequest) {
     currentPassword: parsed.data.currentPassword,
     newPassword: parsed.data.newPassword,
   });
+  // Only a wrong current password stays counted.
+  if (r.ok || r.error !== "invalid_credentials") await release();
   if (!r.ok) {
     if (r.error === "not_found") return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     if (r.error === "current_password_required") return NextResponse.json({ error: "current_password_required" }, { status: 400 });

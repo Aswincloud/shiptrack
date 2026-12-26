@@ -196,13 +196,14 @@ export function WatchRequestForm({
       )}
 
       {showWhatsApp && !otp && (
-        <div role="tablist" aria-label="How to notify you" style={{ display: "inline-flex", gap: 4, marginBottom: 12, padding: 3, borderRadius: 10, background: "var(--bg-soft, rgba(0,0,0,0.04))" }}>
+        <div role="group" aria-label="How to notify you" style={{ display: "inline-flex", gap: 4, marginBottom: 12, padding: 3, borderRadius: 10, background: "var(--neutral-bg)" }}>
           {(["email", "whatsapp"] as Channel[]).map((c) => (
             <button
               key={c}
               type="button"
-              role="tab"
-              aria-selected={channel === c}
+              // Two toggle buttons, not tabs: there is no tabpanel wiring or
+              // arrow-key handling here for role="tab" to promise.
+              aria-pressed={channel === c}
               onClick={() => {
                 setChannel(c);
                 setStatus(null);
@@ -213,7 +214,7 @@ export function WatchRequestForm({
                 fontSize: 13,
                 fontWeight: 600,
                 border: "none",
-                background: channel === c ? "var(--bg, #fff)" : "transparent",
+                background: channel === c ? "var(--card)" : "transparent",
                 boxShadow: channel === c ? "var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.08))" : "none",
               }}
             >
@@ -317,7 +318,7 @@ export function WatchRequestForm({
 
       {status && (
         <div
-          role="status"
+          role={status.kind === "ok" ? "status" : "alert"}
           style={{
             marginTop: 14,
             padding: "10px 14px",

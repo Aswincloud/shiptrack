@@ -6,6 +6,13 @@ import { useRouter } from "next/navigation";
 import { inputStyle, buttonStyle, buttonGhostStyle, cardStyle, pageWrapStyle } from "../styles";
 import { PasswordStrength } from "../components/PasswordStrength";
 
+// fetch() rejects when the network is down. Turn that into a failed response so
+// every handler below reaches its own error branch and clears its busy state,
+// instead of leaving "Saving…" on screen with no message.
+function api(url: string, init?: RequestInit): Promise<Response> {
+  return fetch(url, init).catch(() => Response.json({ error: "network" }, { status: 503 }));
+}
+
 // Mirrors GET /api/whatsapp/link.
 interface WhatsAppStatus {
   available: boolean;
@@ -51,7 +58,7 @@ export function SettingsClient(props: Props) {
       <h1 style={{ fontSize: 28, fontWeight: 700, marginBottom: 6, letterSpacing: "-0.02em" }}>
         Account settings
       </h1>
-      <p style={{ color: "var(--muted)", margin: "0 0 28px", fontSize: 15 }}>
+      <p style={{ color: "var(--muted-on-bg)", margin: "0 0 28px", fontSize: 15 }}>
         Manage your profile, password, and account.
       </p>
 
@@ -103,7 +110,7 @@ function ProfileSection({
     setSaving(true);
     setFeedback(null);
     const trimmed = name.trim();
-    const res = await fetch("/api/auth/me", {
+    const res = await api("/api/auth/me", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: trimmed || null }),
@@ -119,7 +126,7 @@ function ProfileSection({
     const target = requestedEmail.trim().toLowerCase();
     if (!target) return;
     setEmailSubmitting(true);
-    const res = await fetch("/api/auth/email-change-requests", {
+    const res = await api("/api/auth/email-change-requests", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ newEmail: target, ...(hasPassword ? { currentPassword: emailPassword } : {}) }),
@@ -162,8 +169,8 @@ function ProfileSection({
           unnests them, which would route the "Submit request" button to the
           wrong handler — exactly the bug we hit). */}
       <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 16 }}>
-        <label style={labelStyle}>Email</label>
-        <input value={email} disabled style={{ ...inputStyle, opacity: 0.7 }} />
+        <label style={labelStyle} htmlFor="settings-account-email">Email</label>
+        <input id="settings-account-email" value={email} disabled style={{ ...inputStyle, opacity: 0.7 }} />
         {!showEmailForm ? (
           <button
             type="button"
@@ -239,7 +246,7 @@ function ProfileSection({
           </div>
         )}
         {emailFeedback && (
-          <span style={{ fontSize: 13, marginTop: 6, color: emailFeedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
+          <span role={emailFeedback.kind === "ok" ? "status" : "alert"} style={{ fontSize: 13, marginTop: 6, color: emailFeedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
             {emailFeedback.text}
           </span>
         )}
@@ -262,7 +269,7 @@ function ProfileSection({
             {saving ? "Saving…" : "Save profile"}
           </button>
           {feedback && (
-            <span style={{ fontSize: 13, color: feedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
+            <span role={feedback.kind === "ok" ? "status" : "alert"} style={{ fontSize: 13, color: feedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
               {feedback.text}
             </span>
           )}
@@ -302,7 +309,7 @@ function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
     setSaving(true);
     const body: Record<string, string> = { newPassword: next };
     if (hasPassword) body.currentPassword = current;
-    const res = await fetch("/api/auth/change-password", {
+    const res = await api("/api/auth/change-password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -381,7 +388,7 @@ function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
             {saving ? "Saving…" : hasPassword ? "Update password" : "Set password"}
           </button>
           {feedback && (
-            <span style={{ fontSize: 13, color: feedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
+            <span role={feedback.kind === "ok" ? "status" : "alert"} style={{ fontSize: 13, color: feedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
               {feedback.text}
             </span>
           )}
@@ -406,7 +413,7 @@ function DangerSection({ hasPassword }: { hasPassword: boolean }) {
     const body: Record<string, string> = {};
     if (hasPassword) body.password = password;
     else body.confirm = confirm;
-    const res = await fetch("/api/auth/me", {
+    const res = await api("/api/auth/me", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -477,7 +484,7 @@ function DangerSection({ hasPassword }: { hasPassword: boolean }) {
               />
             </label>
           )}
-          {error && <div style={{ fontSize: 13, color: "var(--danger)" }}>{error}</div>}
+          {error && <div role="alert" style={{ fontSize: 13, color: "var(--danger)" }}>{error}</div>}
           <div style={{ display: "flex", gap: 8 }}>
             <button
               type="submit"
@@ -524,7 +531,7 @@ function WhatsAppSection({ initial }: { initial: WhatsAppStatus }) {
 
   async function toggle(on: boolean) {
     setBusy(true);
-    const res = await fetch("/api/whatsapp/link", {
+    const res = await api("/api/whatsapp/link", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ optIn: on }),
@@ -541,13 +548,15 @@ function WhatsAppSection({ initial }: { initial: WhatsAppStatus }) {
   async function remove() {
     if (!confirm("Remove this WhatsApp number? You'll stop getting alerts there.")) return;
     setBusy(true);
-    const res = await fetch("/api/whatsapp/link", { method: "DELETE" });
+    const res = await api("/api/whatsapp/link", { method: "DELETE" });
     setBusy(false);
     if (res.ok || res.status === 204) {
       setSt((s) => ({ ...s, phone: null, phoneDisplay: null, verified: false, optIn: false, pending: null, otp: null }));
       setOtpSent(null);
       setOtpCode("");
       setFeedback({ kind: "ok", text: "WhatsApp number removed." });
+    } else {
+      setFeedback({ kind: "err", text: "Couldn't remove that number. Try again." });
     }
   }
 
@@ -555,7 +564,7 @@ function WhatsAppSection({ initial }: { initial: WhatsAppStatus }) {
     e?.preventDefault();
     setBusy(true);
     setFeedback(null);
-    const res = await fetch("/api/whatsapp/otp/send", {
+    const res = await api("/api/whatsapp/otp/send", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(otpPhone.trim() ? { phone: otpPhone.trim() } : {}),
@@ -574,7 +583,7 @@ function WhatsAppSection({ initial }: { initial: WhatsAppStatus }) {
     e.preventDefault();
     setBusy(true);
     setFeedback(null);
-    const res = await fetch("/api/whatsapp/otp/verify", {
+    const res = await api("/api/whatsapp/otp/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code: otpCode.trim() }),
@@ -682,7 +691,7 @@ function WhatsAppSection({ initial }: { initial: WhatsAppStatus }) {
       )}
 
       {feedback && (
-        <p style={{ margin: "12px 0 0", fontSize: 13, color: feedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
+        <p role={feedback.kind === "ok" ? "status" : "alert"} style={{ margin: "12px 0 0", fontSize: 13, color: feedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
           {feedback.text}
         </p>
       )}
@@ -741,7 +750,7 @@ function ApiKeysSection({ initial, max, appUrl }: { initial: ApiKeySummary[]; ma
     if (!trimmed) return;
     setBusy(true);
     setFeedback(null);
-    const res = await fetch("/api/api-keys", {
+    const res = await api("/api/api-keys", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: trimmed }),
@@ -761,7 +770,7 @@ function ApiKeysSection({ initial, max, appUrl }: { initial: ApiKeySummary[]; ma
   async function revoke(id: string, keyName: string) {
     if (!confirm(`Revoke "${keyName}"? Any script using it stops working immediately.`)) return;
     setBusy(true);
-    const res = await fetch(`/api/api-keys/${encodeURIComponent(id)}`, { method: "DELETE" });
+    const res = await api(`/api/api-keys/${encodeURIComponent(id)}`, { method: "DELETE" });
     setBusy(false);
     if (res.ok || res.status === 204) {
       setKeys((ks) => ks.map((k) => (k.id === id ? { ...k, revoked_at: Math.floor(Date.now() / 1000) } : k)));
@@ -878,7 +887,7 @@ function ApiKeysSection({ initial, max, appUrl }: { initial: ApiKeySummary[]; ma
       )}
 
       {feedback && (
-        <p style={{ marginTop: 12, fontSize: 13, color: feedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
+        <p role={feedback.kind === "ok" ? "status" : "alert"} style={{ marginTop: 12, fontSize: 13, color: feedback.kind === "ok" ? "var(--success)" : "var(--danger)" }}>
           {feedback.text}
         </p>
       )}

@@ -1,5 +1,5 @@
-import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult, TrackOptions } from "./types";
-import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, isAwaitingPickup } from "./normalize";
+import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult, TrackOptions, carrierFetch, RELAY_CAPTCHA_TIMEOUT_MS } from "./types";
+import { carryForwardStatus, overallStatus, stripTags, isFailedAttempt, isAwaitingPickup, deliveryOutcome } from "./normalize";
 import { validTrackingNumber } from "./validate";
 
 // DTDC (dtdc.com) publishes no free developer API, and its public tracking
@@ -41,7 +41,8 @@ function mapStatus(text: string): ShipmentStatus {
   const t = text.toLowerCase();
   if (isAwaitingPickup(t)) return "pending";
   if (isFailedAttempt(t)) return "exception";
-  if (t.includes("delivered") && !t.includes("undelivered") && !t.includes("not delivered")) return "delivered";
+  const outcome = deliveryOutcome(t);
+  if (outcome) return outcome;
   if (t.includes("out for delivery") || t.includes("out for del")) return "out_for_delivery";
   if (t.includes("rto") || t.includes("returned") || t.includes("return to")) return "returned";
   if (
@@ -160,11 +161,11 @@ export const dtdc: Carrier = {
     }
 
     const url = `${relayUrl.replace(/\/$/, "")}/dtdc/track?awb=${encodeURIComponent(cleaned)}`;
-    const res = await fetch(url, {
+    const res = await carrierFetch("DTDC", url, {
       method: "GET",
       headers: { Accept: "text/html, */*", "X-Relay-Secret": relaySecret },
       cache: "no-store",
-    });
+    }, RELAY_CAPTCHA_TIMEOUT_MS);
 
     if (res.status === 429) throw new CarrierError("DTDC rate-limited", "rate_limited", 429);
     if (res.status === 401) {

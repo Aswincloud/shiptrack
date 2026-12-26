@@ -21,7 +21,7 @@ import {
 } from "@/lib/db";
 import { formatPhoneForDisplay, normalizePhone, sendOtp, whatsappOtpConfigured, WhatsAppError } from "@/lib/whatsapp";
 import { validTrackingNumber, normaliseTrackingNumber } from "@/carriers/validate";
-import { LIMITS, clientIp, take } from "@/lib/rate-limit";
+import { LIMITS, clientIp, take, takeAll } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -87,6 +87,17 @@ export async function POST(req: NextRequest) {
   if (
     (await countPhoneOtpSendsForPhoneSince(env.DB, phone, dayAgo)) >= MAX_PHONE_OTP_SENDS_PER_PHONE_PER_DAY ||
     (await countAllPhoneOtpSendsSince(env.DB, now - 3600, "guest:")) >= MAX_GUEST_OTP_SENDS_PER_HOUR
+  ) {
+    return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  }
+
+  // The counts above are read before this send is recorded; these hold the
+  // same caps when several requests arrive at once.
+  if (
+    !(await takeAll(env.DB, [
+      [`wa-otp:guest-ip:${ip}`, LIMITS.whatsappOtpPerGuestIp],
+      [`wa-otp:phone:${phone}`, LIMITS.whatsappOtpPerPhone],
+    ]))
   ) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   }

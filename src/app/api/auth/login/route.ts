@@ -4,10 +4,10 @@ import { getEnv } from "@/lib/env";
 import { adoptGuestWatchesForUser, getUserByEmail } from "@/lib/db";
 import { verifyPasswordOrDummy } from "@aswincloud/auth/d1";
 import { resendOtp } from "@aswincloud/auth/d1";
-import { createSessionCookieForUser } from "@/lib/auth";
+import { createSessionCookieForUser, isCrossSiteWrite } from "@/lib/auth";
 import { makeSendEmail } from "@/lib/authpkg";
 import { otpEmail } from "@/lib/email";
-import { LIMITS, RATE_LIMITED, clientIp, recordEvent, takeAll, underLimit } from "@/lib/rate-limit";
+import { LIMITS, RATE_LIMITED, clientIp, passwordGuessLimits, reserveAttempt, takeAll } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +22,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "not_configured" }, { status: 503 });
   }
 
+  // Another site must not be able to sign a visitor's browser in to an account
+  // of its choosing (login CSRF).
+  if (isCrossSiteWrite(req, env.APP_URL)) {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
+
   const json = await req.json().catch(() => null);
   const parsed = Body.safeParse(json);
   if (!parsed.success) {
@@ -29,11 +35,12 @@ export async function POST(req: NextRequest) {
   }
   const email = parsed.data.email.toLowerCase();
 
-  // Only failed attempts are counted, so a user typing their password right
-  // never hits the limit; guessing does, per IP and per targeted account.
-  const ipKey = `login:ip:${clientIp(req)}`;
-  const emailKey = `login:email:${email}`;
-  if (!(await underLimit(env.DB, ipKey, LIMITS.loginPerIp)) || !(await underLimit(env.DB, emailKey, LIMITS.loginPerEmail))) {
+  // Only failed attempts stay counted, so a user typing their password right
+  // never hits the limit; guessing does, per IP and per targeted account. The
+  // slot is taken before the password is checked and handed back on success,
+  // so parallel guesses can't all slip in under the limit.
+  const release = await reserveAttempt(env.DB, passwordGuessLimits(req, email));
+  if (!release) {
     return NextResponse.json(RATE_LIMITED, { status: 429 });
   }
 
@@ -42,10 +49,9 @@ export async function POST(req: NextRequest) {
   // reveal whether an account exists.
   const ok = await verifyPasswordOrDummy(parsed.data.password, user?.password_hash);
   if (!user || !ok) {
-    await recordEvent(env.DB, ipKey);
-    await recordEvent(env.DB, emailKey);
     return NextResponse.json({ error: "invalid_credentials" }, { status: 401 });
   }
+  await release();
 
   if (user.email_verified !== 1) {
     // Correct password but unverified: send a fresh OTP and route to /verify.

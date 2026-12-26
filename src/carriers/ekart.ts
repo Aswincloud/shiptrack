@@ -1,5 +1,5 @@
-import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult } from "./types";
-import { carryForwardStatus, overallStatus, isFailedAttempt, isAwaitingPickup } from "./normalize";
+import { Carrier, CarrierError, ShipmentStatus, TrackingEvent, TrackingResult, carrierFetch } from "./types";
+import { carryForwardStatus, overallStatus, isFailedAttempt, isAwaitingPickup, deliveryOutcome } from "./normalize";
 import { validTrackingNumber } from "./validate";
 
 // Ekart Logistics (ekartlogistics.com) — Flipkart's in-house courier. No
@@ -62,7 +62,8 @@ function mapStatus(text: string): ShipmentStatus {
   }
   // Before "delivered": "Out For Delivery" contains "deliver".
   if (t.includes("out for delivery")) return "out_for_delivery";
-  if (t.includes("delivered")) return "delivered";
+  const outcome = deliveryOutcome(t);
+  if (outcome) return outcome;
   if (t.includes("pickup") || t.includes("picked")) return "picked_up";
   if (
     t.includes("received") ||
@@ -142,7 +143,7 @@ export const ekart: Carrier = {
     }
 
     const pageUrl = `${PAGE_URL}/${encodeURIComponent(cleaned)}`;
-    const pageRes = await fetch(pageUrl, {
+    const pageRes = await carrierFetch("Ekart", pageUrl, {
       method: "GET",
       headers: { "User-Agent": UA, Accept: "text/html" },
       cache: "no-store",
@@ -157,7 +158,7 @@ export const ekart: Carrier = {
       throw new CarrierError("Ekart did not issue a tracking session.", "upstream_error", 502);
     }
 
-    const res = await fetch(API_URL, {
+    const res = await carrierFetch("Ekart", API_URL, {
       method: "POST",
       headers: {
         "User-Agent": UA,

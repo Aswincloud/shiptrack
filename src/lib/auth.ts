@@ -62,9 +62,53 @@ export function clearSessionCookie(): string {
   return cookieHeader("", 0);
 }
 
+/**
+ * True for a state-changing request that a browser says came from another
+ * origin. Browsers attach `Origin` to every POST/PATCH/PUT/DELETE, and a page
+ * cannot forge it, so a write whose Origin is not this site was started by
+ * some other site's page.
+ *
+ * The session cookie is SameSite=Lax, which already keeps it off writes from
+ * unrelated sites. "Site" there means the registrable domain though, so a page
+ * on any sibling subdomain still counts as same-site and its requests carry the
+ * cookie. Comparing the full origin closes that gap.
+ *
+ * A request with no Origin header is not a browser write (curl, an API key
+ * script, a server-to-server call) and has no ambient cookie to abuse.
+ */
+export function isCrossSiteWrite(req: Request, appUrl?: string | null): boolean {
+  const method = req.method.toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") return false;
+  const origin = req.headers.get("origin");
+  if (origin === null) return false;
+  let originHost: string;
+  try {
+    originHost = new URL(origin).host.toLowerCase();
+  } catch {
+    return true; // "null" (sandboxed frame, cross-origin redirect) or garbage
+  }
+  // The host the browser addressed, and the site's configured public URL. The
+  // Host header is set by the browser itself and cannot be chosen by a page.
+  const own = new Set<string>();
+  const host = req.headers.get("host");
+  if (host) own.add(host.toLowerCase());
+  if (appUrl) {
+    try {
+      own.add(new URL(appUrl).host.toLowerCase());
+    } catch {
+      // misconfigured APP_URL: fall back to the Host header alone
+    }
+  }
+  return !own.has(originHost);
+}
+
+// A session cookie only counts on a request this site's own pages made: on a
+// write from another origin it is ignored, exactly as if it had not been sent
+// (see isCrossSiteWrite). API keys are unaffected; they are not ambient.
 export async function readSession(secret: string, req: NextRequest): Promise<Session | null> {
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
+  if (isCrossSiteWrite(req, (await getEnvAsync())?.APP_URL)) return null;
   return sessionUser(await verifyToken(secret, token, "session"));
 }
 

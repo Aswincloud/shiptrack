@@ -4,10 +4,10 @@ import { hashOtp, otpHashEquals } from "@aswincloud/auth/d1";
 import { getEnv } from "@/lib/env";
 import { readSession } from "@/lib/auth";
 import {
+  claimPhoneOtpAttempt,
   deletePhoneOtp,
   getPhoneOtp,
   getUserById,
-  incrementPhoneOtpAttempts,
   linkUserPhone,
   PHONE_OTP_MAX_ATTEMPTS,
 } from "@/lib/db";
@@ -40,12 +40,12 @@ export async function POST(req: NextRequest) {
     await deletePhoneOtp(env.DB, user.id);
     return NextResponse.json({ error: "expired" }, { status: 400 });
   }
-  if (otp.attempts >= PHONE_OTP_MAX_ATTEMPTS) {
+  // Spend the guess before looking at it (see claimPhoneOtpAttempt).
+  if (!(await claimPhoneOtpAttempt(env.DB, user.id, PHONE_OTP_MAX_ATTEMPTS))) {
     return NextResponse.json({ error: "too_many_attempts" }, { status: 429 });
   }
   const candidate = await hashOtp(parsed.data.code, env.TOKEN_SECRET);
   if (!otpHashEquals(candidate, otp.code_hash)) {
-    await incrementPhoneOtpAttempts(env.DB, user.id);
     const left = PHONE_OTP_MAX_ATTEMPTS - (otp.attempts + 1);
     return NextResponse.json({ error: left > 0 ? "invalid_code" : "too_many_attempts", attemptsLeft: left }, { status: left > 0 ? 400 : 429 });
   }

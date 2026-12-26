@@ -107,6 +107,36 @@ export function isAwaitingPickup(text: string): boolean {
   return AWAITING_PICKUP.some((p) => squashed.includes(p));
 }
 
+// What a scan that uses the word "delivered" is actually reporting. Every
+// mapper used to treat the bare word as the end of the journey, and
+// "delivered" is terminal: the poller completes the watch and stops alerting.
+// So each of these told a watcher their parcel had arrived when it hadn't:
+//
+//   "RTO Delivered", "Delivered back to shipper"   -> the return leg finished
+//   "Shipment could not be delivered"              -> a failed attempt
+//   "Will be delivered tomorrow", "Yet to be delivered" -> hasn't happened
+//
+// Returns "delivered" only for a delivery to the recipient, "returned" for a
+// completed return, and null when the text doesn't report a delivery at all
+// (leaving the mapper's other rules to read it).
+//
+// The return marker has to sit next to the verb. Scan text often carries a
+// place or a name ("Delivered - Area : RTO", "Delivered at RTO Colony"), and
+// a bare "rto" or "return" anywhere would turn those deliveries into returns.
+const RETURN_LEG =
+  /\b(?:rto|return(?:ed)?)\b[\s:,-]*(?:and )?delivered|delivered (?:back )?to (?:the )?(?:shipper|sender|origin|consignor|seller|merchant)\b|delivered back\b/;
+// "be delivered" is always modal or future ("will be", "to be", "could not
+// be"); a delivery that happened reads "delivered" or "has been delivered".
+const NOT_DELIVERED = /undelivered|not delivered|\bbe delivered\b|not (?:yet )?been delivered|n't been delivered/;
+
+export function deliveryOutcome(text: string): "delivered" | "returned" | null {
+  const t = text.toLowerCase();
+  if (!t.includes("delivered")) return null;
+  if (RETURN_LEG.test(t)) return "returned";
+  if (NOT_DELIVERED.test(t)) return null;
+  return "delivered";
+}
+
 export function isFailedAttempt(text: string): boolean {
   const t = text.toLowerCase().trim();
   if (t.includes("rto") || t.includes("return")) return false;
@@ -114,7 +144,9 @@ export function isFailedAttempt(text: string): boolean {
   // "UD - for Consignee Rescheduled Delivery".
   if (/^ud\b/.test(t)) return true;
   // "Delivered after 2 attempts" is a delivery, not a failed one.
-  if (/(^|[^n])delivered/.test(t.replace(/not delivered/g, ""))) return false;
+  if (deliveryOutcome(t) === "delivered") return false;
+  // "Could not be delivered", "cannot be delivered", "unable to be delivered".
+  if (/(?:not|n't|unable to) be delivered/.test(t)) return true;
   return FAILED_ATTEMPT.some((p) => t.includes(p));
 }
 

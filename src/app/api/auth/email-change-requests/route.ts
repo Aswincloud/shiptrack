@@ -7,7 +7,7 @@ import { verifyPassword } from "@aswincloud/auth";
 import { getUserById } from "@/lib/db";
 import { makeSendEmail } from "@/lib/authpkg";
 import { emailChangeConfirmEmail } from "@/lib/email";
-import { LIMITS, RATE_LIMITED, clientIp, recordEvent, underLimit } from "@/lib/rate-limit";
+import { LIMITS, RATE_LIMITED, clientIp, passwordGuessLimits, reserveAttempt, takeAll } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -40,16 +40,24 @@ export async function POST(req: NextRequest) {
     }
     // Same failed-guess limits as login: a stolen session mustn't become a way
     // to brute-force the password.
-    const userKey = `login:email:${user.email.toLowerCase()}`;
-    const ipKey = `login:ip:${clientIp(req)}`;
-    if (!(await underLimit(env.DB, userKey, LIMITS.loginPerEmail)) || !(await underLimit(env.DB, ipKey, LIMITS.loginPerIp))) {
-      return NextResponse.json(RATE_LIMITED, { status: 429 });
-    }
+    const release = await reserveAttempt(env.DB, passwordGuessLimits(req, user.email));
+    if (!release) return NextResponse.json(RATE_LIMITED, { status: 429 });
     if (!(await verifyPassword(parsed.data.currentPassword, user.password_hash))) {
-      await recordEvent(env.DB, userKey);
-      await recordEvent(env.DB, ipKey);
       return NextResponse.json({ error: "invalid_credentials" }, { status: 401 });
     }
+    await release();
+  }
+
+  // Each request mails an address nobody has proved they own yet, so it spends
+  // the same per-address and per-caller budget as the other emails we send on
+  // request (signup codes, reset links). Without it one account could bury any
+  // inbox in confirmation mails.
+  const newEmail = parsed.data.newEmail.toLowerCase();
+  if (
+    newEmail !== user.email.toLowerCase() &&
+    !(await takeAll(env.DB, [[`send:ip:${clientIp(req)}`, LIMITS.sendPerIp], [`send:email:${newEmail}`, LIMITS.sendPerEmail]]))
+  ) {
+    return NextResponse.json(RATE_LIMITED, { status: 429 });
   }
 
   const r = await requestEmailChange(env.DB, {
