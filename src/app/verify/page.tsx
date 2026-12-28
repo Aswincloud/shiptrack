@@ -77,7 +77,8 @@ function VerifyInner({ email }: { email: string }) {
         setError("That code has expired. Tap “Resend code”.");
         setCode("");
       } else if (errCode === "too_many_attempts") {
-        setError("Too many attempts. Tap “Resend code” for a new one.");
+        // No new code goes out until the current one expires (10 minutes).
+        setError("Too many attempts. Wait 10 minutes, then tap “Resend code” for a new one.");
         setCode("");
       } else if (errCode === "weak_password") {
         // The code wasn't used up; keep it and ask for a longer password.
@@ -128,7 +129,9 @@ function VerifyInner({ email }: { email: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
       });
-      if (res.ok) setInfo("New code sent.");
+      // The route answers 200 whether or not an email went out (see resend-otp),
+      // so don't promise that one did.
+      if (res.ok) setInfo("Request received. If a new code can be sent now, it will arrive in a minute or so.");
       else {
         const body = await res.json().catch(() => ({}));
         setError(body.error === "cooldown" ? "Wait a minute before requesting another code." : "Couldn't resend.");
