@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { TrackingResult } from "@/carriers/types";
-import { AUTO_CARRIER, detectCarriers } from "@/carriers/detect";
+import { AUTO_CARRIER, detectRounds } from "@/carriers/detect";
 import { CARRIER_IDS, carrierName, isCarrierId } from "@/carriers/names";
 import { displayStatus } from "@/lib/status";
 import { LOOKUP_LIMITED_MESSAGE } from "@/lib/track-limit";
@@ -107,7 +107,9 @@ export default function Home() {
     setResolvedCarrier(null);
     setNotFound(null);
 
-    const targets = carrierSel === AUTO_CARRIER ? detectCarriers(cleaned) : [carrierSel];
+    // Carriers asked together, then any worth asking only if those all miss.
+    const rounds = carrierSel === AUTO_CARRIER ? detectRounds(cleaned) : [[carrierSel]];
+    const targets = rounds.flat();
     if (targets.length === 0) {
       setError({
         msg: "That doesn't look like a tracking number we recognise. Pick the carrier from the list and try again.",
@@ -118,7 +120,14 @@ export default function Home() {
     }
 
     try {
-      const { hit, failures } = await firstSuccess(targets.map((id) => lookupOne(id, cleaned)));
+      let hit: LookupOutcome | null = null;
+      const failures: LookupOutcome[] = [];
+      for (const round of rounds) {
+        const r = await firstSuccess(round.map((id) => lookupOne(id, cleaned)));
+        hit = r.hit;
+        failures.push(...r.failures);
+        if (hit) break;
+      }
       if (hit && hit.ok) {
         setResult(hit.result);
         setResolvedCarrier(hit.carrier);
