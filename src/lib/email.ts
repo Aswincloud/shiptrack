@@ -38,6 +38,14 @@ export function listUnsubscribeHeaders(url: string | undefined): Record<string, 
   };
 }
 
+/** The mail provider refused a message. `status` is its HTTP status. */
+export class EmailSendError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+    this.name = "EmailSendError";
+  }
+}
+
 export async function sendEmail(env: EmailEnv, args: SendArgs): Promise<void> {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -59,7 +67,7 @@ export async function sendEmail(env: EmailEnv, args: SendArgs): Promise<void> {
   });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new Error(`Resend send failed: ${res.status} ${body}`);
+    throw new EmailSendError(`Resend send failed: ${res.status} ${body}`, res.status);
   }
 }
 

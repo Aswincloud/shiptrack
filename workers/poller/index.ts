@@ -21,7 +21,7 @@ import { amazonLegacyTime } from "../../src/carriers/amazon";
 import { emailResend } from "../../src/notifiers/email-resend";
 import { whatsappMeta, shouldNotifyWhatsapp } from "../../src/notifiers/whatsapp";
 import { CarrierError, trackOptionsFromEnv } from "../../src/carriers/types";
-import { clearEmailRetry, queueEmailRetry, retryFailedEmails } from "./email-retry";
+import { clearOlderRetry, queueEmailRetry, retryFailedEmails } from "./email-retry";
 import { dailySelfCheck } from "./self-check";
 
 interface Env {
@@ -199,13 +199,14 @@ export async function processWatch(env: Env, w: WatchRow): Promise<void> {
       console.error(`notify failed for ${w.id}, will retry:`, err instanceof Error ? err.message : err);
     }
     // The scan is marked as handled below either way (it is recorded, and
-    // WhatsApp must not repeat), so a failed email is kept on its own list.
-    // Trouble with that list must not stop the rest of the bookkeeping.
-    try {
-      if (sent) await clearEmailRetry(env.DB, w.id); // an older one is now out of date
-      else await queueEmailRetry(env.DB, w.id, alert, now);
-    } catch (err) {
-      console.error(`email retry bookkeeping failed for ${w.id}:`, err instanceof Error ? err.message : err);
+    // WhatsApp must not repeat), so a failed email is kept on its own list. If
+    // even that can't be written this throws, before WhatsApp and before the
+    // scan is marked, and the whole alert is done again on the next run.
+    if (!sent) await queueEmailRetry(env.DB, w, alert, now);
+    else {
+      await clearOlderRetry(env.DB, w.id, now).catch((err) =>
+        console.error(`clearing an old retry failed for ${w.id}:`, err instanceof Error ? err.message : err),
+      );
     }
   }
 

@@ -88,8 +88,8 @@ export async function runSelfCheck(
       const id = row.name.replace("carrier:", "");
       let probe: () => Promise<string | null>;
       if (row.name === RELAY) {
-        if (!relayUrl) return;
-        probe = () => checkRelay(relayUrl);
+        // It was set up once (the row exists), so a missing address is a fault.
+        probe = async () => (relayUrl ? checkRelay(relayUrl) : "The poller has no relay address set (TRACK_RELAY_URL or TPC_RELAY_URL).");
       } else {
         if (!row.tracking_number || COSTLY_CARRIERS.has(id)) return;
         const sample = row.tracking_number;
@@ -103,13 +103,17 @@ export async function runSelfCheck(
         problem = await probe();
       }
       if (problem) {
+        // A new failure is reported even if an earlier one was: notified_at can
+        // still hold the last incident's date when its "working again" mail
+        // didn't go out.
         const since = row.failing_since ?? now;
+        const notifiedAt = row.failing_since === null ? null : row.notified_at;
         await db
-          .prepare(`UPDATE self_checks SET failing_since = ?, last_error = ?, checked_at = ? WHERE name = ?`)
-          .bind(since, problem, now, row.name)
+          .prepare(`UPDATE self_checks SET failing_since = ?, last_error = ?, checked_at = ?, notified_at = ? WHERE name = ?`)
+          .bind(since, problem, now, notifiedAt, row.name)
           .run();
         console.warn(`self-check: ${row.name} failing: ${problem}`);
-        if (row.notified_at === null || now - row.notified_at >= REMIND_AFTER_SECONDS) {
+        if (notifiedAt === null || now - notifiedAt >= REMIND_AFTER_SECONDS) {
           report.push({ name: row.name, title: label(row.name), problem, since });
         }
       } else {
