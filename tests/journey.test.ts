@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { headline, routeOf, shortTime, stopsOf, tidyPlace, toneOf } from "@/lib/journey";
+import { headline, meaning, routeOf, shortTime, stopsOf, tidyPlace, toneOf } from "@/lib/journey";
 import type { ShipmentStatus, TrackingEvent } from "@/carriers/types";
 import { getCarrier } from "@/carriers/registry";
 import { fixture, stubFetch } from "./helpers";
@@ -19,12 +19,16 @@ describe("tidyPlace", () => {
     ["BENGALURU-MUTHANALLUR", "Bengaluru Muthanallur"],
     ["BENGALURU HSR HUB", "Bengaluru HSR hub"],
     ["MEPZ, TN", "MEPZ"],
+    ["KARUR, TN", "Karur"],
+    ["DELHI", "Delhi"],
+    ["SECTOR-62", "Sector 62"],
+    ["ARIYUR, TN", "Ariyur"],
     ["Selaqui SO, 248011", "Selaqui SO"],
     ["Namakkal hub, TN -to- Pondicherry hub, TN", "Namakkal hub"],
     ["Chennai hub, TN → Pondicherry hub, TN", "Chennai hub"],
   ])("%j -> %j", (raw, want) => expect(tidyPlace(raw)).toBe(want));
   it("gives nothing for blanks and internal codes", () => {
-    for (const raw of [undefined, "", "  ", "TNPDY-TUV", "605110", "-"]) expect(tidyPlace(raw), String(raw)).toBeUndefined();
+    for (const raw of [undefined, "", "  ", "TNPDY-TUV", "TNPDY", "TNNMK-RS2", "KLCOK", "KABLR", "605110", "-"]) expect(tidyPlace(raw), String(raw)).toBeUndefined();
   });
 });
 
@@ -32,7 +36,7 @@ describe("headline never puts a parcel somewhere the scans don't", () => {
   it("a TPC despatch is on the way, not there", () => {
     const s = ship("in_transit", [ev("Received at Chennai", "Chennai"), ev("Despatched to Ahmedabad", "Ahmedabad")]);
     expect(headline(s)).toBe("On the way to Ahmedabad");
-    expect(line(s)).toBe("Chennai* > Delivery?");
+    expect(line(s)).toBe("Chennai* > Ahmedabad? > Delivery?");
     expect(routeOf(s)[0].left).toBe(true);
     expect(stopsOf(s.events)).toHaveLength(1);
   });
@@ -75,6 +79,30 @@ describe("headline never puts a parcel somewhere the scans don't", () => {
   it("says 'Awaiting pickup' only when the courier does", () => {
     expect(headline(ship("pending", [ev("Shipping label created")]))).toBe("Label created");
     expect(headline(ship("pending", [ev("Pickup scheduled")]))).toBe("Awaiting pickup");
+  });
+});
+
+describe("failed deliveries", () => {
+  const out = { ...ev("Out for Delivery", "ARIYUR, TN"), status: "out_for_delivery" as const };
+  const bad = (d = "UD - for Consignee Rescheduled Delivery") => ({ ...ev(d, "ARIYUR, TN"), status: "exception" as const });
+  const said = (...events: TrackingEvent[]) => headline(ship("exception", events));
+  it("counts the tries once there has been more than one", () => {
+    expect(said(out, bad())).toBe("Delivery rescheduled");
+    expect(said(out, bad(), out, bad())).toBe("Delivery failed 2 times");
+    expect(said(out, bad(), out, bad(), out, bad(), out, bad())).toBe("Delivery failed 4 times");
+  });
+  it("counts several scans about one failure once", () => {
+    expect(said(out, bad("Shipment not delivered"), bad("Consignee not available"))).toBe("Recipient unavailable");
+  });
+  it("keeps a label that says why, and forgets the count when it moves again", () => {
+    expect(said(out, bad(), out, bad("Consignee refused to accept"))).toBe("Refused by recipient");
+    expect(headline(ship("out_for_delivery", [out, bad(), out, bad(), out]))).toBe("Out for delivery in Ariyur");
+    expect(headline(ship("delivered", [out, bad(), out, bad(), out, { ...ev("Delivered", "ARIYUR, TN"), status: "delivered" }]))).toBe("Delivered in Ariyur");
+  });
+  it("explains only the wording it knows", () => {
+    expect(meaning(bad())).toMatch(/courier says the receiver asked for another day/);
+    for (const d of ["UD - Door Locked", "Delivery rescheduled", "Out for Delivery"]) expect(meaning(bad(d)), d).toBeUndefined();
+    expect(meaning(undefined)).toBeUndefined();
   });
 });
 
@@ -122,7 +150,12 @@ describe("routeOf", () => {
     expect(line(ship("returned", [ev("Return initiated", "Chennai")], "Pune"))).toBe("Chennai*");
   });
   it("ignores a destination that is only a code", () => {
-    expect(line(ship("in_transit", [ev("Arrived", "Namakkal hub")], "TNPDY-TUV"))).toBe("Namakkal* > Delivery?");
+    for (const code of ["TNPDY-TUV", "TNPDY"]) expect(line(ship("in_transit", [ev("Arrived", "Namakkal hub")], code)), code).toBe("Namakkal* > Delivery?");
+  });
+  it("takes the next stop from the scan when the destination is only a code", () => {
+    const s = ship("in_transit", [ev("Consignment Booked", "RASIPURAM NEW BUS STAND, TN"), ev("Processed & Forwarded to Hub", "Namakkal hub, TN -to- Pondicherry hub, TN")], "TNPDY");
+    expect(line(s)).toBe("Rasipuram New Bus Stand > Namakkal* > Pondicherry? > Delivery?");
+    expect(routeOf(s)[1].left).toBe(true);
   });
 });
 

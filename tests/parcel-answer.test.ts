@@ -21,6 +21,10 @@ describe("the answer band", () => {
     expect(t).not.toContain("“");
     expect(t).not.toContain("Expected");
   });
+  it("says in plain words what a cryptic scan means", () => {
+    const t = text(result({ status: "exception", events: [{ ...at("UD - for Consignee Rescheduled Delivery", "ARIYUR, TN"), status: "exception" }] }));
+    expect(t).toMatch(/“UD - for Consignee Rescheduled Delivery”\. It wasn’t delivered\. The courier says the receiver asked for another day\./);
+  });
   it("copes with no scans, no place and unreadable dates", () => {
     expect(text(result({ status: "unknown" }))).toBe("Update received");
     expect(text(result({ events: [at("In transit", undefined, "")] }))).toBe("On the way The courier says “In transit”.");

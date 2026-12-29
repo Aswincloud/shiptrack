@@ -1,4 +1,5 @@
 import type { ShipmentStatus, TrackingEvent } from "@/carriers/types";
+import { isFailedAttempt } from "@/carriers/normalize";
 import { parseCarrierDate } from "./dates";
 import { displayStatus } from "./status";
 
@@ -23,6 +24,11 @@ export interface Stop {
 
 type Shipment = { status: ShipmentStatus; events: TrackingEvent[]; origin?: string; destination?: string };
 
+// A state code and a three-letter city code, as South Indian couriers write a
+// place ("TNPDY" is Pondicherry), alone or with a branch ("TNNMK-RS2"). KA and
+// AP can start a real town ("KARUR"), so those need three consonants after them.
+const CITY_CODE = /^(?:(?:TN|KL|TS|TG|MH|GJ|DL)[A-Z]{3}|(?:KA|AP)[^AEIOU\W\d_]{3})(?:-[A-Z0-9]{2,4})?$/;
+
 const ARROW = /\s*(?:→|-to-)\s*/i;
 
 /** A courier's place text as a person would write it. Undefined for blanks and internal codes. */
@@ -34,7 +40,7 @@ export function tidyPlace(raw: string | undefined): string | undefined {
     .split(",")[0] // state and PIN after the first comma
     .trim();
   // Branch codes such as ST Courier's "TNPDY-TUV" mean nothing to a reader.
-  if (/^[A-Z]{2,6}-[A-Z]{2,4}$/.test(s)) return undefined;
+  if (/^[A-Z]{2,6}-[A-Z]{2,4}$/.test(s) || CITY_CODE.test(s)) return undefined;
   s = s.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
   // A lone trailing letter is a code or a cut-off word: "Hyderabad Dartplus H".
   s = s.replace(/(\S{3,}) [A-Za-z]$/, "$1");
@@ -141,6 +147,37 @@ function placeNow(s: Shipment): string | undefined {
   return before?.status === "out_for_delivery" ? scanPlace(before) : undefined;
 }
 
+/**
+ * How many times it went out and came back undelivered. A courier can write
+ * several scans about one failure, so another only counts once the parcel has
+ * been out for delivery again.
+ */
+function failedDeliveries(events: TrackingEvent[]): number {
+  let failed = 0;
+  let out = true;
+  for (const ev of events) {
+    if (ev.status === "out_for_delivery") out = true;
+    else if (out && isFailedAttempt(ev.description)) {
+      failed++;
+      out = false;
+    }
+  }
+  return failed;
+}
+// Labels that only say this try didn't work. "Refused" or "Address issue" say
+// why, which is worth more than a count.
+const TRY_AGAIN = new Set(["Delivery rescheduled", "Delivery attempted", "Recipient unavailable"]);
+
+/** What a scan means, for courier wording that leaves a reader guessing. */
+export function meaning(ev: TrackingEvent | undefined): string | undefined {
+  // ST Courier's "UD - for Consignee Rescheduled Delivery". The scans can't show
+  // who asked, so it is reported as the courier's word.
+  if (ev && /^\s*ud\b.*\bconsignee rescheduled\b/i.test(ev.description)) {
+    return "It wasn’t delivered. The courier says the receiver asked for another day.";
+  }
+  return undefined;
+}
+
 /** The one-line answer to "where's my parcel?". */
 export function headline(s: Shipment): string {
   const latest = s.events[s.events.length - 1];
@@ -166,6 +203,10 @@ export function headline(s: Shipment): string {
       if (label === "In transit") return lastSeen;
       if (label === "Delayed") return "On the way, but running late";
       return label;
+    }
+    case "exception": {
+      const failed = latest && isFailedAttempt(latest.description) && TRY_AGAIN.has(label) ? failedDeliveries(s.events) : 0;
+      return failed > 1 ? `Delivery failed ${failed} times` : label;
     }
     default:
       // Waiting, problems, returns and anything unrecognised: the status label
@@ -234,7 +275,9 @@ export function routeOf(s: Shipment): RouteNode[] {
   // A return isn't heading for the recipient any more.
   if (s.status === "returned") return nodes;
 
-  const dest = tidyPlace(s.destination);
+  // A destination given only as a code still leaves the next stop, when the
+  // latest scan names it.
+  const dest = tidyPlace(s.destination) ?? (s.status === "in_transit" ? headingTo(latest) : undefined);
   const local = s.status === "out_for_delivery" || s.status === "exception";
   if (dest && !local && !samePlace(dest, last.name)) nodes = [...nodes, { name: withoutHub(dest), state: "next" }];
   return [...nodes, { name: "Delivery", state: "next" }];
