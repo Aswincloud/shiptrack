@@ -115,25 +115,37 @@ const withoutHub = (place: string) => place.replace(/\s+(?:Mini )?hub$/i, "");
 const inPlace = (place: string) => (isHub(place) ? `at the ${place}` : `in ${place}`);
 
 /**
- * The place the latest scan is known to be about. Its own, or for a delivery
- * without one ("Delivered to consignee"), the town the parcel was last out for
- * delivery in. Never just the previous stop: an "Arrived" with no place, after
- * leaving Chennai, is an arrival somewhere else.
+ * The scan that delivered it, not paperwork added later ("POD uploaded"), which
+ * keeps the delivered status. The newest scan if none says delivered.
  */
-function placeNow(events: TrackingEvent[]): string | undefined {
-  const latest = events[events.length - 1];
-  if (!latest) return undefined;
-  const own = scanPlace(latest);
-  if (own || latest.status !== "delivered") return own;
-  const before = events.findLast((e) => scanPlace(e) !== undefined);
-  return before && (before.status === "out_for_delivery" || before.status === "delivered") ? scanPlace(before) : undefined;
+function deliveryIndex(events: TrackingEvent[]): number {
+  let i = events.findLastIndex((e) => e.status === "delivered");
+  while (i > 0 && events[i - 1].status === "delivered") i--;
+  return i < 0 ? events.length - 1 : i;
+}
+
+/**
+ * The place the parcel is known to be now: the latest scan's own (for a
+ * delivered parcel, the delivery scan's). A delivery without one ("Delivered to
+ * consignee") was in the town the parcel was last out for delivery in. Never
+ * just the previous stop: an "Arrived" with no place, after leaving Chennai, is
+ * an arrival somewhere else.
+ */
+function placeNow(s: Shipment): string | undefined {
+  const i = s.status === "delivered" ? deliveryIndex(s.events) : s.events.length - 1;
+  const scan = s.events[i];
+  if (!scan) return undefined;
+  const own = scanPlace(scan);
+  if (own || s.status !== "delivered") return own;
+  const before = s.events.slice(0, i).findLast((e) => scanPlace(e) !== undefined);
+  return before?.status === "out_for_delivery" ? scanPlace(before) : undefined;
 }
 
 /** The one-line answer to "where's my parcel?". */
 export function headline(s: Shipment): string {
   const latest = s.events[s.events.length - 1];
   const label = displayStatus(s.status, latest?.description);
-  const place = placeNow(s.events);
+  const place = placeNow(s);
   // The last place any scan named, only ever used as "last seen".
   const known = stopsOf(s.events).at(-1)?.place;
   const lastSeen = known ? `On the way, last seen ${inPlace(known)}` : "On the way";
@@ -209,7 +221,7 @@ export function routeOf(s: Shipment): RouteNode[] {
 
   const last = nodes[nodes.length - 1];
   if (s.status === "delivered") {
-    const done = parseCarrierDate(s.events[s.events.length - 1]?.timestamp) ?? undefined;
+    const done = parseCarrierDate(s.events[deliveryIndex(s.events)]?.timestamp) ?? undefined;
     return [...nodes, { name: "Delivered", at: done, state: "here" }];
   }
   last.state = "here";

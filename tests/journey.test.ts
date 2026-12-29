@@ -93,6 +93,12 @@ describe("routeOf", () => {
     const got = routeOf(ship("in_transit", [label, ev("Arrived", "Pune", "11 Dec 2026 10:00")]))[0];
     expect(shortTime(got.at!, new Date("2026-12-29"))).toBe("11 Dec, 10:00 am");
   });
+  it("takes the delivery's date and place from the delivery scan, not later paperwork", () => {
+    const done = (d: string, at: string | undefined, t: string) => ({ ...ev(d, at, t), status: "delivered" as const });
+    const s = ship("delivered", [ev("Arrived", "Pune", "10 Dec 2026 09:00"), done("Delivered", "Puducherry", "14 Dec 2026 17:45"), done("POD uploaded", "Chennai hub", "16 Dec 2026 11:00")]);
+    expect(headline(s)).toBe("Delivered in Puducherry");
+    expect(shortTime(routeOf(s).at(-1)!.at!, new Date("2026-12-29"))).toBe("14 Dec, 5:45 pm");
+  });
   it("shows no line without a named place, and no delivery ahead on a return", () => {
     expect(routeOf(ship("in_transit", [ev("In transit")], "Chennai"))).toEqual([]);
     expect(line(ship("returned", [ev("Return initiated", "Chennai")], "Pune"))).toBe("Chennai*");
