@@ -3,7 +3,7 @@ import { COURIER_SHAPES } from "@/carriers/shapes";
 import { carrierName } from "@/carriers/names";
 
 // Every courier and what its numbers look like. `likely` holds the ones the
-// number being typed could belong to; the rest fade while there are any.
+// number being typed could belong to; the rest step back while there are any.
 export function CourierList({ likely }: { likely: string[] }) {
   return (
     <section className="wrap couriers" aria-labelledby="couriers-title">

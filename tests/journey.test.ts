@@ -56,6 +56,16 @@ describe("headline never puts a parcel somewhere the scans don't", () => {
     ["unknown", [ev("SHIPMENT SHORTAGE", "Chennai")], "Shipment shortage"],
     ["unknown", [], "Update received"],
   ])("%s %j", (status, events, want) => expect(headline(ship(status, events))).toBe(want));
+  it("doesn't carry an old place into a claim about now", () => {
+    const left = ev("Departed facility", "Chennai");
+    expect(headline(ship("in_transit", [left, ev("Arrived at facility")]))).toBe("On the way, last seen in Chennai");
+    expect(routeOf(ship("in_transit", [left, ev("Arrived at facility")]))[0].left).toBe(true);
+    const bare = { ...ev("Delivered to consignee"), status: "delivered" as const };
+    expect(headline(ship("delivered", [left, bare]))).toBe("Delivered");
+    // Out for delivery in a town, then delivered with no place: that town.
+    expect(headline(ship("delivered", [left, { ...ev("Out for delivery", "Puducherry"), status: "out_for_delivery" }, bare]))).toBe("Delivered in Puducherry");
+    expect(headline(ship("out_for_delivery", [left, { ...ev("Out for delivery"), status: "out_for_delivery" }]))).toBe("Out for delivery");
+  });
   it("says 'Awaiting pickup' only when the courier does", () => {
     expect(headline(ship("pending", [ev("Shipping label created")]))).toBe("Label created");
     expect(headline(ship("pending", [ev("Pickup scheduled")]))).toBe("Awaiting pickup");
@@ -73,6 +83,15 @@ describe("routeOf", () => {
     const s = ship("in_transit", ["A1a", "B1b", "C1c", "D1d", "E1e"].map((p) => ev("Arrived", `Town ${p}`)));
     expect(line(s)).toBe("Town A1a > 3 stops > Town E1e* > Delivery?");
     expect(routeOf(s)[1].folded).toBe(3);
+  });
+  it("dates a stop from the first scan that names it", async () => {
+    stubFetch([{ body: fixture("tpc", "delivered_with_summary.txt") }]);
+    const r = await getCarrier("tpc")!.track("PON8334106");
+    const named = r.events.find((e) => /^rec[ei]{2}ved at/i.test(e.description))!;
+    expect(stopsOf(r.events)[0].seen).toBe(named);
+    const label = ev("Shipping label created", undefined, "10 Dec 2026 09:00");
+    const got = routeOf(ship("in_transit", [label, ev("Arrived", "Pune", "11 Dec 2026 10:00")]))[0];
+    expect(shortTime(got.at!, new Date("2026-12-29"))).toBe("11 Dec, 10:00 am");
   });
   it("shows no line without a named place, and no delivery ahead on a return", () => {
     expect(routeOf(ship("in_transit", [ev("In transit")], "Chennai"))).toEqual([]);

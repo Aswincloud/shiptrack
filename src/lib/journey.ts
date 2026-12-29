@@ -17,6 +17,8 @@ export interface Stop {
   place?: string;
   /** Oldest first, like the input. */
   scans: TrackingEvent[];
+  /** The first scan that itself named this place, so when it was known to be here. */
+  seen?: TrackingEvent;
 }
 
 type Shipment = { status: ShipmentStatus; events: TrackingEvent[]; origin?: string; destination?: string };
@@ -95,14 +97,15 @@ export function stopsOf(events: TrackingEvent[]): Stop[] {
   for (const ev of events) {
     const place = scanPlace(ev);
     const last = stops[stops.length - 1];
-    if (!last) stops.push({ place, scans: [ev] });
+    if (!last) stops.push({ place, scans: [ev], seen: place ? ev : undefined });
     else if (!place) last.scans.push(ev);
     else if (!last.place) {
       // Everything so far had no place (a label, a pickup): it began here.
       last.place = place;
+      last.seen = ev;
       last.scans.push(ev);
     } else if (placeKey(last.place) === placeKey(place)) last.scans.push(ev);
-    else stops.push({ place, scans: [ev] });
+    else stops.push({ place, scans: [ev], seen: ev });
   }
   return stops;
 }
@@ -111,11 +114,29 @@ const isHub = (place: string) => /\bhub$/.test(place);
 const withoutHub = (place: string) => place.replace(/\s+(?:Mini )?hub$/i, "");
 const inPlace = (place: string) => (isHub(place) ? `at the ${place}` : `in ${place}`);
 
+/**
+ * The place the latest scan is known to be about. Its own, or for a delivery
+ * without one ("Delivered to consignee"), the town the parcel was last out for
+ * delivery in. Never just the previous stop: an "Arrived" with no place, after
+ * leaving Chennai, is an arrival somewhere else.
+ */
+function placeNow(events: TrackingEvent[]): string | undefined {
+  const latest = events[events.length - 1];
+  if (!latest) return undefined;
+  const own = scanPlace(latest);
+  if (own || latest.status !== "delivered") return own;
+  const before = events.findLast((e) => scanPlace(e) !== undefined);
+  return before && (before.status === "out_for_delivery" || before.status === "delivered") ? scanPlace(before) : undefined;
+}
+
 /** The one-line answer to "where's my parcel?". */
 export function headline(s: Shipment): string {
   const latest = s.events[s.events.length - 1];
   const label = displayStatus(s.status, latest?.description);
-  const place = latest ? stopsOf(s.events).at(-1)?.place : undefined;
+  const place = placeNow(s.events);
+  // The last place any scan named, only ever used as "last seen".
+  const known = stopsOf(s.events).at(-1)?.place;
+  const lastSeen = known ? `On the way, last seen ${inPlace(known)}` : "On the way";
 
   switch (s.status) {
     case "delivered":
@@ -127,9 +148,9 @@ export function headline(s: Shipment): string {
     case "in_transit": {
       const to = latest ? headingTo(latest) : undefined;
       if (to) return `On the way to ${isHub(to) ? `the ${to}` : to}`;
-      if (label === "Departed hub") return place ? `On the way from ${withoutHub(place)}` : "On the way";
-      if (label === "Arrived at hub") return place ? `It’s ${inPlace(place)}` : label;
-      if (label === "In transit") return place ? `On the way, last seen ${inPlace(place)}` : "On the way";
+      if (label === "Departed hub") return place ? `On the way from ${withoutHub(place)}` : lastSeen;
+      if (label === "Arrived at hub") return place ? `It’s ${inPlace(place)}` : lastSeen;
+      if (label === "In transit") return lastSeen;
       if (label === "Delayed") return "On the way, but running late";
       return label;
     }
@@ -178,7 +199,7 @@ const MAX_STOPS = 3;
 export function routeOf(s: Shipment): RouteNode[] {
   const stops = stopsOf(s.events).filter((x): x is Stop & { place: string } => x.place !== undefined);
   if (stops.length === 0) return [];
-  const at = (x: Stop) => x.scans.map((e) => parseCarrierDate(e.timestamp)).find((d) => d !== null) ?? undefined;
+  const at = (x: Stop) => parseCarrierDate(x.seen?.timestamp) ?? undefined;
   const all: RouteNode[] = stops.map((x) => ({ name: withoutHub(x.place), at: at(x), state: "past" }));
 
   // Start, a folded middle, and where it is now.
@@ -193,7 +214,9 @@ export function routeOf(s: Shipment): RouteNode[] {
   }
   last.state = "here";
   const latest = s.events[s.events.length - 1];
-  if (s.status === "in_transit" && (headingTo(latest) || displayStatus(s.status, latest.description) === "Departed hub")) last.left = true;
+  if (s.status === "in_transit" && (!scanPlace(latest) || headingTo(latest) || displayStatus(s.status, latest.description) === "Departed hub")) {
+    last.left = true;
+  }
   // A return isn't heading for the recipient any more.
   if (s.status === "returned") return nodes;
 
@@ -203,10 +226,16 @@ export function routeOf(s: Shipment): RouteNode[] {
   return [...nodes, { name: "Delivery", state: "next" }];
 }
 
+// Built once: a long history formats a hundred times or more per render.
+const ist = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", ...o });
+const YEAR = ist({ year: "numeric" });
+const DAY = ist({ day: "numeric" });
+const MONTH = ist({ month: "short" });
+const CLOCK = ist({ hour: "numeric", minute: "2-digit", hour12: true });
+
 /** "14 Dec, 5:45 pm" in Indian time, with the year only when it isn't this one. */
 export function shortTime(d: Date, now: Date = new Date()): string {
-  const f = (o: Intl.DateTimeFormatOptions, x = d) => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", ...o }).format(x);
-  const year = f({ year: "numeric" });
-  const day = `${f({ day: "numeric" })} ${f({ month: "short" }).replace("Sept", "Sep")}${year === f({ year: "numeric" }, now) ? "" : ` ${year}`}`;
-  return `${day}, ${f({ hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s?(am|pm)/i, (_, x: string) => ` ${x.toLowerCase()}`)}`;
+  const year = YEAR.format(d);
+  const day = `${DAY.format(d)} ${MONTH.format(d).replace("Sept", "Sep")}${year === YEAR.format(now) ? "" : ` ${year}`}`;
+  return `${day}, ${CLOCK.format(d).replace(/\s?(am|pm)/i, (_, x: string) => ` ${x.toLowerCase()}`)}`;
 }

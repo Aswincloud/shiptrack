@@ -385,10 +385,10 @@ h1, h2, h3 {
 .couriers { padding-block: 36px 20px; }
 .couriers h2 { margin: 0; font-size: 24px; font-weight: 700; font-stretch: 104%; }
 .couriers ul { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 0 40px; }
-.couriers li { padding: 11px 0; border-top: 1px solid var(--border); transition: opacity 0.2s; }
+.couriers li { padding: 11px 0; border-top: 1px solid var(--border); }
 .couriers li a, .couriers li b { font-weight: 650; font-size: 18px; color: var(--fg); }
 .couriers li span { display: block; color: var(--muted); font-size: 15px; }
-.couriers li[data-match="no"] { opacity: 0.45; }
+.couriers li[data-match="no"] a, .couriers li[data-match="no"] b { color: var(--muted); font-weight: 500; }
 .couriers li[data-match="yes"] a, .couriers li[data-match="yes"] b { text-decoration: underline; text-decoration-color: var(--moving); text-decoration-thickness: 5px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
 
 .site-footer { padding-block: 28px 40px; color: var(--muted); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px 24px; }
