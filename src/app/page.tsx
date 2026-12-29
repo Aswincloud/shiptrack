@@ -7,6 +7,7 @@ import { AUTO_CARRIER, detectCarriers } from "@/carriers/detect";
 import { CARRIER_IDS, carrierName, isCarrierId } from "@/carriers/names";
 import { displayStatus } from "@/lib/status";
 import { LOOKUP_LIMITED_MESSAGE } from "@/lib/track-limit";
+import { withParcel } from "@/lib/after-login";
 import { inputStyle, buttonStyle, buttonGhostStyle, cardStyle, statusPillStyle } from "./styles";
 import { Timeline } from "./components/Timeline";
 import { ResultMeta } from "./components/ResultMeta";
@@ -428,7 +429,10 @@ export default function Home() {
             </div>
           </div>
 
-          <NotifyForm carrier={resolvedCarrier ?? result.carrier} trackingNumber={result.trackingNumber} />
+          {/* Nothing to be told about once it's delivered or returned. */}
+          {result.status !== "delivered" && result.status !== "returned" && (
+            <NotifyForm carrier={resolvedCarrier ?? result.carrier} trackingNumber={result.trackingNumber} />
+          )}
         </>
       )}
 
@@ -532,52 +536,17 @@ function NotifyForm({
 
   if (me === undefined) return null;
 
+  // No account needed: the same email/WhatsApp form as the share page. This
+  // used to be a "Create an account / Sign in" box, so a visitor who only
+  // wanted one parcel's alerts had to register first, and mostly didn't.
   if (me === null) {
+    const parcel = { carrier, tracking: trackingNumber };
     return (
-      <div
-        style={{
-          ...outerStyle,
-          textAlign: "center",
-          background: embedded ? "transparent" : "linear-gradient(135deg, var(--accent-soft) 0%, var(--accent-wash) 100%)",
-          borderColor: "var(--accent-soft)",
-        }}
-      >
-        <div style={{ fontSize: 24, marginBottom: 6 }}>✉️</div>
-        <div style={{ fontWeight: 600, marginBottom: 4, fontSize: 15 }}>Get notified when this changes</div>
-        <div style={{ color: "var(--muted)", fontSize: 13, marginBottom: 16 }}>
-          We&apos;ll email you the moment the status updates.
-        </div>
-        <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
-          <Link
-            href="/signup"
-            style={{
-              padding: "10px 18px",
-              borderRadius: 10,
-              background: "var(--accent-gradient)",
-              color: "#fff",
-              textDecoration: "none",
-              fontWeight: 600,
-              fontSize: 14,
-              boxShadow: "var(--shadow-md)",
-            }}
-          >
-            Create an account
-          </Link>
-          <Link
-            href="/login"
-            style={{
-              padding: "10px 18px",
-              borderRadius: 10,
-              background: "var(--card)",
-              color: "var(--fg-soft)",
-              textDecoration: "none",
-              fontWeight: 500,
-              fontSize: 14,
-              border: "1px solid var(--border)",
-            }}
-          >
-            Sign in
-          </Link>
+      <div style={outerStyle}>
+        <WatchRequestForm carrier={carrier} carrierName={labelForCarrier(carrier)} trackingNumber={trackingNumber} mode="changes" />
+        <div style={{ marginTop: 14, fontSize: 13, color: "var(--muted)" }}>
+          Tracking several parcels? <Link href={withParcel("/signup", parcel)}>Create an account</Link> or{" "}
+          <Link href={withParcel("/login", parcel)}>sign in</Link> to keep them in one place.
         </div>
       </div>
     );

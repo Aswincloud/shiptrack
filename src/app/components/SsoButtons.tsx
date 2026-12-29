@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { withParcel, type Parcel } from "@/lib/after-login";
 
 type Provider = "google" | "github" | "microsoft";
 
@@ -40,7 +41,7 @@ function ProviderIcon({ p }: { p: Provider }) {
   );
 }
 
-export function SsoButtons({ verb = "Sign in" }: { verb?: string }) {
+export function SsoButtons({ verb = "Sign in", parcel = null }: { verb?: string; parcel?: Parcel | null }) {
   const [providers, setProviders] = useState<Provider[] | null>(null);
 
   useEffect(() => {
@@ -59,7 +60,7 @@ export function SsoButtons({ verb = "Sign in" }: { verb?: string }) {
         {providers.map((p) => (
           <a
             key={p}
-            href={`/api/auth/oauth/${p}/start`}
+            href={withParcel(`/api/auth/oauth/${p}/start`, parcel)}
             style={{
               display: "flex",
               alignItems: "center",

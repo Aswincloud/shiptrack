@@ -16,13 +16,13 @@ const QA: { q: string; a: React.ReactNode; aText: string }[] = [
       <>
         A free, open-source courier tracker. Today it supports Blue Dart,
         Delhivery, ST Courier, The Professional Couriers, Franch Express, AKR Express,
-        Shree Maruti Courier, Amazon Shipping, DTDC, India Post, and
-        Shiprocket (which resolves most other Indian couriers — Ekart,
-        XpressBees and more). More carriers will follow.
+        Shree Maruti Courier, Amazon Shipping, Ekart, DTDC, India Post, and
+        Shiprocket (for parcels booked through it with other couriers, such as
+        XpressBees). More carriers will follow.
       </>
     ),
     aText:
-      "A free, open-source courier tracker. Today it supports Blue Dart, Delhivery, ST Courier, The Professional Couriers, Franch Express, AKR Express, Shree Maruti Courier, Amazon Shipping, DTDC, India Post, and Shiprocket (which resolves most other Indian couriers — Ekart, XpressBees and more). More carriers will follow.",
+      "A free, open-source courier tracker. Today it supports Blue Dart, Delhivery, ST Courier, The Professional Couriers, Franch Express, AKR Express, Shree Maruti Courier, Amazon Shipping, Ekart, DTDC, India Post, and Shiprocket (for parcels booked through it with other couriers, such as XpressBees). More carriers will follow.",
   },
   {
     q: "How much does it cost?",
@@ -45,17 +45,18 @@ const QA: { q: string; a: React.ReactNode; aText: string }[] = [
     q: "Can I get notifications without creating an account?",
     a: (
       <>
-        Yes, for a single shipment. If a tracking link comes back with nothing
-        found — usually a parcel the carrier hasn&rsquo;t scanned yet — you can
-        leave your email on that page and we&rsquo;ll watch the number for you.
-        We send a confirmation link first, and alerts only start once you click
-        it, so nobody can sign up an address they don&rsquo;t own. An account is
+        Yes. Look up a parcel and use &ldquo;Get notified&rdquo; under the
+        result. It works for parcels on the move and for numbers the carrier
+        hasn&rsquo;t scanned yet. We email you a confirmation link first, and
+        alerts only start once you open it and press &ldquo;Turn on
+        alerts&rdquo;, so nobody can sign up an address they don&rsquo;t own.
+        WhatsApp, where offered, uses a one-time code instead. An account is
         still worth having to keep several watches in one place, change how
         often each is checked, and see their history.
       </>
     ),
     aText:
-      "Yes, for a single shipment. If a tracking link comes back with nothing found, you can leave your email on that page and we'll watch the number for you. We send a confirmation link first and alerts only start once you click it. An account is still worth having to keep several watches in one place, change how often each is checked, and see their history.",
+      "Yes. Look up a parcel and use “Get notified” under the result. It works for parcels on the move and for numbers the carrier hasn't scanned yet. We email you a confirmation link first, and alerts only start once you open it and press “Turn on alerts”. WhatsApp, where offered, uses a one-time code instead. An account is still worth having to keep several watches in one place, change how often each is checked, and see their history.",
   },
   {
     q: "Is my password safe?",

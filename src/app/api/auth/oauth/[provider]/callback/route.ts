@@ -11,6 +11,7 @@ import {
 import { createSessionCookie } from "@/lib/auth";
 import { findOrCreateOAuthUser, type OAuthIdentity } from "@/lib/oauth-link";
 import { adoptGuestWatchesForUser } from "@/lib/db";
+import { afterLoginPath, parcelCookie, parcelFromCookie } from "@/lib/after-login";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,7 @@ function errorRedirect(env: { APP_URL: string }, code: string, extraCookies: str
 // Shared by the broker and legacy paths so linking is identical for both.
 async function loginWithIdentity(
   env: AppEnv,
+  req: NextRequest,
   id: OAuthIdentity,
   clearCookies: string[],
 ): Promise<NextResponse> {
@@ -38,9 +40,11 @@ async function loginWithIdentity(
   // logins get a placeholder address that no guest request can match).
   await adoptGuestWatchesForUser(env.DB, r.userId);
   const sessionCookie = await createSessionCookie(env.TOKEN_SECRET, r.userId, env.DB);
-  const redirect = `${env.APP_URL.replace(/\/$/, "")}/dashboard`;
+  // Back to the parcel they were looking at when they pressed the button, if any.
+  const redirect = `${env.APP_URL.replace(/\/$/, "")}${afterLoginPath(parcelFromCookie(req.cookies))}`;
   const res = NextResponse.redirect(redirect, { status: 303 });
   for (const c of clearCookies) res.headers.append("Set-Cookie", c);
+  res.headers.append("Set-Cookie", parcelCookie(null));
   res.headers.append("Set-Cookie", sessionCookie);
   return res;
 }
@@ -69,6 +73,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ provider: s
     // so for unverified Microsoft logins, to sites that opted in).
     return loginWithIdentity(
       env,
+      req,
       { provider, providerUserId: claims.providerUserId, email: claims.email, emailVerified: claims.emailVerified !== false },
       clear,
     );
@@ -83,6 +88,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ provider: s
   if (!result.ok) return errorRedirect(env, result.error, clear);
   return loginWithIdentity(
     env,
+    req,
     { provider, providerUserId: result.user.providerUserId, email: result.user.email, emailVerified: result.user.emailVerified },
     clear,
   );
