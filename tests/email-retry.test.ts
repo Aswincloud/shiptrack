@@ -11,25 +11,27 @@ const NOW = 1_800_000_000;
 let sqlite: DatabaseSync;
 let db: D1Database;
 let mailUp: boolean;
+let mailStatus: number;
 let mails: { to: string; subject: string; text: string }[];
 let feed: string;
 type Env = Parameters<typeof processWatch>[0];
 const env = () =>
   ({ DB: db, TOKEN_SECRET: "x".repeat(32), RESEND_API_KEY: "k", RESEND_FROM: "a@b.c", APP_URL: "https://s.example" }) as Env;
-const retry = (now: number) => retryFailedEmails(env() as never, now, async (id) => `https://s.example/u?${id}`);
+const retry = (now: number) => retryFailedEmails(env() as never, now, async (id) => `https://s.example/u?${id}`, 0);
 const waiting = () => sqlite.prepare(`SELECT * FROM email_retries`).all() as { watch_id: string; new_status: string; old_status: string; attempts: number; next_attempt_at: number }[];
 const events = () => (sqlite.prepare(`SELECT COUNT(*) n FROM events`).get() as { n: number }).n;
 
 beforeEach(() => {
   ({ sqlite, db } = makeSqliteD1());
   mailUp = true;
+  mailStatus = 503;
   mails = [];
   feed = fixture("tpc", "in_transit.txt");
   vi.useFakeTimers({ now: NOW * 1000, toFake: ["Date"] });
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubGlobal("fetch", async (url: string | URL, init?: RequestInit) => {
     if (new URL(url).hostname === "api.resend.com") {
-      if (!mailUp) return new Response("down", { status: 503 });
+      if (!mailUp) return new Response("down", { status: mailStatus });
       mails.push(JSON.parse(String(init?.body)));
       return Response.json({ id: "1" });
     }
@@ -120,9 +122,69 @@ describe("alert email retries", () => {
     mailUp = false;
     for (let i = 0; i < 8; i++) {
       sqlite.prepare(`INSERT INTO watches (id, email, carrier, tracking_number, status, created_at) VALUES (?, 'a@b.c', 'tpc', 'PON1234567', 'active', ?)`).run(`x${i}`, NOW);
-      sqlite.prepare(`INSERT INTO email_retries (watch_id, new_status, description, next_attempt_at, created_at) VALUES (?, 'in_transit', 'd', ?, ?)`).run(`x${i}`, NOW, NOW);
+      sqlite.prepare(`INSERT INTO email_retries (watch_id, id, email, new_status, description, next_attempt_at, created_at) VALUES (?, ?, 'a@b.c', 'in_transit', 'd', ?, ?)`).run(`x${i}`, `r${i}`, NOW, NOW);
     }
     await retry(NOW);
     expect(waiting().filter((r) => r.attempts > 0)).toHaveLength(3);
+  });
+
+  it("treats being rate-limited as 'later', not as a failed attempt", async () => {
+    mailUp = false;
+    await poll();
+    mailStatus = 429;
+    await retry(NOW + 900);
+    expect(waiting()).toMatchObject([{ attempts: 0, next_attempt_at: NOW + 1800 }]);
+  });
+
+  it("never goes to an address that wasn't the one that agreed", async () => {
+    mailUp = false;
+    feed = fixture("tpc", "delivered.txt");
+    await poll();
+    // A completed watch can be repointed without the new address confirming.
+    sqlite.exec(`UPDATE watches SET email = 'someone@else.example'`);
+    mailUp = true;
+    expect(await retry(NOW + 900)).toBe(0);
+    expect(mails).toEqual([]);
+    expect(waiting()).toEqual([]);
+  });
+
+  it("drops an alert overtaken by a different final outcome", async () => {
+    mailUp = false;
+    await poll();
+    sqlite.exec(`UPDATE watches SET status = 'completed', last_known_status = 'delivered'`);
+    mailUp = true;
+    expect(await retry(NOW + 900)).toBe(0);
+    expect(mails).toEqual([]);
+  });
+
+  it("removes only its own row when a newer alert took its place mid-send", async () => {
+    mailUp = false;
+    await poll();
+    mailUp = true;
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", async (u: string, i?: RequestInit) => {
+      if (new URL(u).hostname === "api.resend.com") sqlite.exec(`UPDATE email_retries SET id = 'newer', new_status = 'delivered'`);
+      return real(u, i);
+    });
+    await retry(NOW + 900);
+    expect(waiting()).toMatchObject([{ new_status: "delivered" }]);
+  });
+
+  it("goes when the watch is deleted, whoever deletes it", async () => {
+    mailUp = false;
+    await poll();
+    sqlite.exec(`DELETE FROM watches WHERE id = 'w1'`);
+    expect(waiting()).toEqual([]);
+  });
+
+  it("does the whole alert again if the failure can't even be written down", async () => {
+    mailUp = false;
+    sqlite.exec(`ALTER TABLE email_retries RENAME TO gone`);
+    await expect(poll()).rejects.toThrow();
+    expect((await getWatch(db, "w1"))!.last_event_hash).toBeNull();
+    sqlite.exec(`ALTER TABLE gone RENAME TO email_retries`);
+    mailUp = true;
+    await poll();
+    expect(mails).toHaveLength(1);
   });
 });

@@ -92,6 +92,25 @@ describe("daily self-check", () => {
     expect(mails).toHaveLength(1);
   });
 
+  it("reports a new failure even when the last 'working again' mail never went out", async () => {
+    relayUp = false;
+    await runSelfCheck(env(), NINE_UTC, 0);
+    relayUp = true;
+    mailUp = false;
+    await runSelfCheck(env(), NINE_UTC + DAY, 0);
+    relayUp = false;
+    mailUp = true;
+    await runSelfCheck(env(), NINE_UTC + 2 * DAY, 0);
+    expect(mails).toHaveLength(2);
+    expect(mails[1].text).toContain("can't be reached");
+  });
+
+  it("reports a relay address that has gone missing from the settings", async () => {
+    await runSelfCheck(env(), NINE_UTC, 0);
+    const r = await runSelfCheck({ ...env(), TPC_RELAY_URL: undefined } as never, NINE_UTC + DAY, 0);
+    expect(r.broken).toContain("relay");
+  });
+
   it("runs once a day, after 03:00 UTC", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
