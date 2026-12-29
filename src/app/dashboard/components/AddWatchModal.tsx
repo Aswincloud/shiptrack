@@ -132,7 +132,7 @@ export function AddWatchModal({
         style={{ ...cardStyle, maxWidth: 480, width: "100%", marginTop: 40, padding: 0, overflow: "hidden" }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "18px 24px", borderBottom: "1px solid var(--border)" }}>
-          <div id="add-watch-title" style={{ fontWeight: 600, fontSize: 16 }}>Watch an AWB</div>
+          <div id="add-watch-title" style={{ fontWeight: 600, fontSize: 16 }}>Add a parcel</div>
           <button type="button" onClick={onClose} aria-label="Close" style={{ ...buttonGhostStyle, padding: "8px 14px", fontSize: 18, lineHeight: 1 }}>×</button>
         </div>
         <form onSubmit={submit} style={{ padding: "20px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
@@ -157,18 +157,18 @@ export function AddWatchModal({
             </div>
           )}
           <label style={addLabel}>
-            Tracking / AWB number
+            Tracking number
             <input
               value={tracking}
               onChange={(e) => setTracking(e.target.value)}
-              placeholder="Enter AWB number"
+              placeholder="Tracking number"
               required
               autoFocus
               style={inputStyle}
             />
           </label>
           <label style={addLabel}>
-            Label <span style={{ color: "var(--muted)", fontWeight: 400 }}>(optional)</span>
+            What’s in it <span style={{ color: "var(--muted)", fontWeight: 400 }}>(optional)</span>
             <input
               value={label}
               onChange={(e) => setLabel(e.target.value)}
@@ -178,7 +178,7 @@ export function AddWatchModal({
             />
           </label>
           <label style={addLabel}>
-            Notify email
+            Send alerts to
             <input
               type="email"
               value={email}
@@ -197,7 +197,7 @@ export function AddWatchModal({
               Cancel
             </button>
             <button type="submit" disabled={submitting || !tracking.trim() || !email.trim()} style={{ ...buttonStyle, padding: "9px 18px", fontSize: 14 }}>
-              {submitting ? "Adding…" : "Add watch"}
+              {submitting ? "Adding…" : "Add parcel"}
             </button>
           </div>
         </form>

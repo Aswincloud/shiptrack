@@ -216,6 +216,8 @@
   position: relative;
   z-index: 1;
 }
+/* The dashboard's windows open inside <main>; lift it above the sticky header. */
+:root[data-look="classic"] body > main:has([role="dialog"]) { z-index: 60; }
 :root[data-look="classic"] :is(input, select, textarea):focus {
   outline: none;
   border-color: var(--accent) !important;
@@ -223,7 +225,6 @@
 }
 :root[data-look="classic"] :is(h1, h2, h3) { letter-spacing: -0.02em; text-wrap: initial; }
 :root[data-look="classic"] .site-footer { justify-content: center; color: var(--muted-on-bg); font-size: 13px; }
-:root[data-look="classic"] .parcels .tile { border-radius: 8px; }
 /* Home page tracking form. One row on a wide screen; on a phone the carrier
    picker and the Track button used to sit at their content width, leaving a
    narrow picker and a small left-aligned button under a full-width input.
