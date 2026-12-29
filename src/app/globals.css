@@ -385,3 +385,11 @@ h1, h2, h3 {
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
 }
+
+/* The chat button floats over the bottom-right corner. On a phone that is part
+   of the text column, so leave room for the last lines to scroll clear of it. */
+@media (max-width: 640px) {
+  body {
+    padding-bottom: 72px;
+  }
+}

@@ -6,10 +6,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { inputStyle, buttonStyle, buttonGhostStyle, cardStyle, pageWrapStyle } from "../styles";
 import { PasswordStrength } from "../components/PasswordStrength";
 import { clearSignupPassword, takeSignupPassword } from "@/lib/signup-password";
+import { afterLoginPath, parcelFrom, withParcel, type Parcel } from "@/lib/after-login";
 
 const MIN_PASSWORD = 8;
 
-function VerifyInner({ email }: { email: string }) {
+function VerifyInner({ email, parcel }: { email: string; parcel: Parcel | null }) {
   const router = useRouter();
   const [code, setCode] = useState("");
   // The password typed on /signup (or /login) in this tab, carried over in
@@ -63,7 +64,7 @@ function VerifyInner({ email }: { email: string }) {
         // Only this address's hand-off; the page's own copy goes with the page.
         clearSignupPassword(email);
         setVerified(true);
-        router.push("/dashboard");
+        router.push(afterLoginPath(parcel)); // back to the parcel they came from, if any
         router.refresh(); // header: signed-in links (see login)
         return;
       }
@@ -214,7 +215,9 @@ const labelStyle: React.CSSProperties = {
 // Keyed by address: a different ?email= gets fresh state, so a password carried
 // over for one address can never be sent with another address's code.
 function VerifyForEmail() {
-  const email = useSearchParams().get("email") ?? "";
+  const params = useSearchParams();
+  const email = params.get("email") ?? "";
+  const parcel = parcelFrom(params);
   // Opened without an address (a bookmarked or hand-typed /verify): there is
   // no code to check against, and the page used to read "We sent a 6-digit
   // code to ." with a form that could only fail.
@@ -224,14 +227,14 @@ function VerifyForEmail() {
         <h1 style={{ fontSize: 28, fontWeight: 700, marginBottom: 6, letterSpacing: "-0.02em" }}>Verify your email</h1>
         <div style={cardStyle}>
           <p style={{ margin: 0 }}>
-            This page needs the address you signed up with. <Link href="/login">Sign in</Link> and we&apos;ll send
-            a fresh code, or <Link href="/signup">create an account</Link>.
+            This page needs the address you signed up with. <Link href={withParcel("/login", parcel)}>Sign in</Link> and we&apos;ll send
+            a fresh code, or <Link href={withParcel("/signup", parcel)}>create an account</Link>.
           </p>
         </div>
       </main>
     );
   }
-  return <VerifyInner key={email} email={email} />;
+  return <VerifyInner key={email} email={email} parcel={parcel} />;
 }
 
 export default function VerifyPage() {

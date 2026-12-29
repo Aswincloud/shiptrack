@@ -1,15 +1,19 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { inputStyle, buttonStyle, cardStyle, pageWrapStyle } from "../styles";
 import { SsoButtons } from "../components/SsoButtons";
 import { PasswordStrength } from "../components/PasswordStrength";
 import { rememberSignupPassword } from "@/lib/signup-password";
+import { parcelFrom, withParcel } from "@/lib/after-login";
+import { carrierName } from "@/carriers/names";
 
-export default function SignupPage() {
+function SignupInner() {
   const router = useRouter();
+  // The parcel they were looking at, if they came from one (see after-login.ts).
+  const parcel = parcelFrom(useSearchParams());
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -29,7 +33,7 @@ export default function SignupPage() {
         // Sent with the code on /verify (this tab only), so the password that
         // takes effect is the one chosen by whoever holds the inbox.
         rememberSignupPassword(email, password);
-        router.push(`/verify?email=${encodeURIComponent(email)}`);
+        router.push(withParcel(`/verify?email=${encodeURIComponent(email)}`, parcel));
         return;
       }
       const body = await res.json().catch(() => ({}));
@@ -45,9 +49,11 @@ export default function SignupPage() {
     <main style={pageWrapStyle}>
       <h1 style={{ fontSize: 28, fontWeight: 700, marginBottom: 6, letterSpacing: "-0.02em" }}>Create account</h1>
       <p style={{ color: "var(--muted-on-bg)", margin: "0 0 28px", fontSize: 15 }}>
-        Sign up to track shipments and get alerts.
+        {parcel
+          ? `Then we'll take you back to shipment ${parcel.tracking} (${carrierName(parcel.carrier)}).`
+          : "Sign up to track shipments and get alerts."}
       </p>
-      <SsoButtons verb="Sign up" />
+      <SsoButtons verb="Sign up" parcel={parcel} />
       <form onSubmit={handle} style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: 12 }}>
         <label style={labelStyle}>
           Email
@@ -80,9 +86,17 @@ export default function SignupPage() {
         {error && <div role="alert" style={{ color: "var(--danger)", fontSize: 13 }}>{error}</div>}
       </form>
       <p style={{ marginTop: 16, color: "var(--muted-on-bg)", fontSize: 14 }}>
-        Already have an account? <Link href="/login">Sign in</Link>
+        Already have an account? <Link href={withParcel("/login", parcel)}>Sign in</Link>
       </p>
     </main>
+  );
+}
+
+export default function SignupPage() {
+  return (
+    <Suspense>
+      <SignupInner />
+    </Suspense>
   );
 }
 
