@@ -9,10 +9,17 @@ import { buttonStyle } from "./styles";
 // Next replaces the whole page with its own unstyled "Application error" text
 // and no way to retry. The header and footer stay, since they belong to the
 // layout above this boundary. Plain markup that reads well in both looks.
-export default function PageError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+//
+// `retry` (Next 16.3+), not `reset`: these pages fail on the server, and
+// reset only re-renders what the browser already holds, so the same failure
+// would come straight back. retry fetches the page again.
+export default function PageError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
     console.error(error);
   }, [error]);
+  // A server error arrives as an Error with a digest matching the server log;
+  // something thrown in the browser may be any value.
+  const digest = error instanceof Error ? (error as Error & { digest?: unknown }).digest : undefined;
 
   return (
     <main style={{ maxWidth: 720, margin: "0 auto", padding: "64px 24px" }} role="alert">
@@ -23,16 +30,16 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
       <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
         <button
           type="button"
-          onClick={reset}
+          onClick={() => retry()}
           style={buttonStyle}
         >
           Try again
         </button>
         <Link href="/">Back to the start</Link>
       </div>
-      {error.digest && (
+      {typeof digest === "string" && digest && (
         <p style={{ color: "var(--muted)", margin: "24px 0 0", fontSize: 13 }}>
-          If it keeps happening, tell us this reference: <code>{error.digest}</code>
+          If it keeps happening, tell us this reference: <code>{digest}</code>
         </p>
       )}
     </main>
