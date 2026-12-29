@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { inputStyle, buttonStyle, buttonGhostStyle, cardStyle } from "../../styles";
 import { IntervalPicker } from "../../components/IntervalPicker";
 import type { ClientWatch, CarrierOption } from "./types";
+import { useScrollLock } from "../../components/useScrollLock";
 
 // Quick "watch an AWB" modal — lets the owner pre-register a tracking number
 // straight from the dashboard, without first running a track on the homepage.
@@ -27,6 +28,8 @@ export function AddWatchModal({
   const [interval, setIntervalState] = useState<number>(ADD_DEFAULT_INTERVAL);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useScrollLock();
 
   useEffect(() => {
     fetch("/api/carriers")
@@ -118,7 +121,6 @@ export function AddWatchModal({
         position: "fixed",
         inset: 0,
         background: "var(--overlay)",
-        backdropFilter: "blur(2px)",
         display: "flex",
         alignItems: "flex-start",
         justifyContent: "center",
