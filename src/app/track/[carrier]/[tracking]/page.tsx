@@ -8,6 +8,8 @@ import { getEnvAsync } from "@/lib/env";
 import { clientIpFromHeaders } from "@/lib/rate-limit";
 import { allowPublicLookup, LOOKUP_LIMITED_MESSAGE } from "@/lib/track-limit";
 import { headline, toneOf } from "@/lib/journey";
+import { readLook } from "@/lib/look";
+import { ClassicTrack } from "@/app/classic/ClassicTrack";
 import { count, lookupFailure } from "@/lib/counts";
 import { ParcelAnswer } from "@/app/components/ParcelAnswer";
 import { ParcelDetails } from "@/app/components/ParcelDetails";
@@ -90,6 +92,11 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 export default async function PublicTrackPage({ params }: { params: Promise<Params> }) {
   const { carrier: carrierId, tracking } = await params;
   const carrier = getCarrier(carrierId);
+
+  if ((await readLook()) === "classic") {
+    const { result, error } = await lookup(carrierId, tracking);
+    return <ClassicTrack carrier={carrier} carrierId={carrierId} tracking={tracking} result={result} error={error} />;
+  }
 
   if (!carrier) {
     return (

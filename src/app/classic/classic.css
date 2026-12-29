@@ -1,0 +1,259 @@
+/* The old look (see src/lib/look.ts): the previous globals.css, scoped to
+   <html data-look="classic">. Delete with the rest of this folder. */
+:root[data-look="classic"] {
+  --bg: #f8fafc;
+  --bg-gradient:
+    radial-gradient(circle at 12% 18%, rgba(139, 92, 246, 0.55) 0%, transparent 45%),
+    radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.55) 0%, transparent 48%),
+    radial-gradient(circle at 78% 82%, rgba(236, 72, 153, 0.50) 0%, transparent 50%),
+    radial-gradient(circle at 22% 88%, rgba(34, 197, 94, 0.45) 0%, transparent 46%),
+    linear-gradient(135deg, #eef2ff 0%, #faf5ff 50%, #fce7f3 100%);
+  --bg-pattern: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='1.5' cy='1.5' r='1.4' fill='%236366f1' fill-opacity='0.45'/></svg>");
+  --fg: #0f172a;
+  --fg-soft: #1e293b;
+  --muted: #64748b;
+  --muted-soft: #94a3b8;
+  /* Secondary text that sits straight on the page backdrop rather than on a
+     card. --muted is tuned for white; on the coloured gradient it drops to
+     about 2.5:1. */
+  --muted-on-bg: #334155;
+  /* Text tokens (accent, success, danger, warning, info) are the darkest step
+     that still reads as the same hue: each is at least 4.5:1 on the card and
+     on its own tinted background. The lighter indigo stays in the gradients. */
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: #eef2ff;
+  --accent-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  --accent-gradient-hover: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --card: #ffffff;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow: 0 2px 6px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 6px 16px -2px rgba(15, 23, 42, 0.10), 0 2px 4px -2px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 14px 32px -6px rgba(15, 23, 42, 0.14), 0 6px 12px -4px rgba(15, 23, 42, 0.08);
+  --shadow-glow: 0 0 0 4px rgba(99, 102, 241, 0.18);
+  --success: #047857;
+  --success-bg: #ecfdf5;
+  --success-border: #a7f3d0;
+  --danger: #be123c;
+  --danger-bg: #fff1f2;
+  --danger-border: #fecdd3;
+  --warning: #b45309;
+  --warning-bg: #fffbeb;
+  --warning-border: #fde68a;
+  --info: #0369a1;
+  --info-bg: #f0f9ff;
+  --info-border: #bae6fd;
+  --neutral-bg: #f1f5f9;
+  --neutral-border: #cbd5e1;
+  /* Surfaces that were hardcoded in components before dark mode existed. */
+  --nav-bg: rgba(255, 255, 255, 0.7);
+  --accent-wash: #faf5ff;                 /* soft end of the accent gradients on cards */
+  --hero-text-gradient: linear-gradient(135deg, #0f172a 0%, #6366f1 100%);
+  --overlay: rgba(15, 23, 42, 0.45);      /* modal backdrop */
+  --selection: rgba(99, 102, 241, 0.2);
+  /* Password-strength ramp (components/PasswordStrength.tsx), weakest first.
+     Tokenised because the light ramp's saturated reds and greens fall under
+     4.5:1 on the dark card. */
+  --strength-0: #e11d48;
+  --strength-1: #f97316;
+  --strength-2: #f59e0b;
+  --strength-3: #16a34a;
+  --strength-4: #059669;
+  color-scheme: light;
+
+  --go: var(--accent-gradient);
+  --on-go: #ffffff;
+  --focus: var(--accent);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-look="classic"]:not([data-theme="light"]) {
+  --bg: #0b1020;
+  --bg-gradient:
+    radial-gradient(circle at 12% 18%, rgba(139, 92, 246, 0.28) 0%, transparent 45%),
+    radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.22) 0%, transparent 48%),
+    radial-gradient(circle at 78% 82%, rgba(236, 72, 153, 0.18) 0%, transparent 50%),
+    radial-gradient(circle at 22% 88%, rgba(34, 197, 94, 0.14) 0%, transparent 46%),
+    linear-gradient(135deg, #0b1020 0%, #111827 50%, #0f172a 100%);
+  --bg-pattern: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='1.5' cy='1.5' r='1.4' fill='%23a5b4fc' fill-opacity='0.22'/></svg>");
+  --fg: #e5e7eb;
+  --fg-soft: #cbd5e1;
+  --muted: #94a3b8;
+  --muted-soft: #64748b;
+  --muted-on-bg: #94a3b8;
+  --accent: #818cf8;
+  --accent-hover: #a5b4fc;
+  --accent-soft: rgba(99, 102, 241, 0.18);
+  --accent-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  --accent-gradient-hover: linear-gradient(135deg, #7c7ff5 0%, #9d6ff8 100%);
+  --border: #263244;
+  --border-strong: #334155;
+  --card: #111827;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 2px 6px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 6px 16px -2px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 14px 32px -6px rgba(0, 0, 0, 0.6), 0 6px 12px -4px rgba(0, 0, 0, 0.45);
+  --shadow-glow: 0 0 0 4px rgba(129, 140, 248, 0.25);
+  --success: #34d399;
+  --success-bg: rgba(16, 185, 129, 0.12);
+  --success-border: rgba(52, 211, 153, 0.35);
+  --danger: #fb7185;
+  --danger-bg: rgba(244, 63, 94, 0.12);
+  --danger-border: rgba(251, 113, 133, 0.35);
+  --warning: #fbbf24;
+  --warning-bg: rgba(245, 158, 11, 0.12);
+  --warning-border: rgba(251, 191, 36, 0.35);
+  --info: #38bdf8;
+  --info-bg: rgba(14, 165, 233, 0.12);
+  --info-border: rgba(56, 189, 248, 0.35);
+  --neutral-bg: #1e293b;
+  --neutral-border: #334155;
+  --nav-bg: rgba(11, 16, 32, 0.7);
+  --accent-wash: rgba(139, 92, 246, 0.10);
+  --hero-text-gradient: linear-gradient(135deg, #f1f5f9 0%, #a5b4fc 100%);
+  --overlay: rgba(2, 6, 23, 0.7);
+  --selection: rgba(129, 140, 248, 0.3);
+  --strength-0: #fb7185;
+  --strength-1: #fb923c;
+  --strength-2: #fbbf24;
+  --strength-3: #4ade80;
+  --strength-4: #34d399;
+  color-scheme: dark;
+
+  --go: var(--accent-gradient);
+  --on-go: #ffffff;
+  --focus: var(--accent);
+}
+}
+:root[data-look="classic"][data-theme="dark"] {
+  --bg: #0b1020;
+  --bg-gradient:
+    radial-gradient(circle at 12% 18%, rgba(139, 92, 246, 0.28) 0%, transparent 45%),
+    radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.22) 0%, transparent 48%),
+    radial-gradient(circle at 78% 82%, rgba(236, 72, 153, 0.18) 0%, transparent 50%),
+    radial-gradient(circle at 22% 88%, rgba(34, 197, 94, 0.14) 0%, transparent 46%),
+    linear-gradient(135deg, #0b1020 0%, #111827 50%, #0f172a 100%);
+  --bg-pattern: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='1.5' cy='1.5' r='1.4' fill='%23a5b4fc' fill-opacity='0.22'/></svg>");
+  --fg: #e5e7eb;
+  --fg-soft: #cbd5e1;
+  --muted: #94a3b8;
+  --muted-soft: #64748b;
+  --muted-on-bg: #94a3b8;
+  --accent: #818cf8;
+  --accent-hover: #a5b4fc;
+  --accent-soft: rgba(99, 102, 241, 0.18);
+  --accent-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  --accent-gradient-hover: linear-gradient(135deg, #7c7ff5 0%, #9d6ff8 100%);
+  --border: #263244;
+  --border-strong: #334155;
+  --card: #111827;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 2px 6px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 6px 16px -2px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 14px 32px -6px rgba(0, 0, 0, 0.6), 0 6px 12px -4px rgba(0, 0, 0, 0.45);
+  --shadow-glow: 0 0 0 4px rgba(129, 140, 248, 0.25);
+  --success: #34d399;
+  --success-bg: rgba(16, 185, 129, 0.12);
+  --success-border: rgba(52, 211, 153, 0.35);
+  --danger: #fb7185;
+  --danger-bg: rgba(244, 63, 94, 0.12);
+  --danger-border: rgba(251, 113, 133, 0.35);
+  --warning: #fbbf24;
+  --warning-bg: rgba(245, 158, 11, 0.12);
+  --warning-border: rgba(251, 191, 36, 0.35);
+  --info: #38bdf8;
+  --info-bg: rgba(14, 165, 233, 0.12);
+  --info-border: rgba(56, 189, 248, 0.35);
+  --neutral-bg: #1e293b;
+  --neutral-border: #334155;
+  --nav-bg: rgba(11, 16, 32, 0.7);
+  --accent-wash: rgba(139, 92, 246, 0.10);
+  --hero-text-gradient: linear-gradient(135deg, #f1f5f9 0%, #a5b4fc 100%);
+  --overlay: rgba(2, 6, 23, 0.7);
+  --selection: rgba(129, 140, 248, 0.3);
+  --strength-0: #fb7185;
+  --strength-1: #fb923c;
+  --strength-2: #fbbf24;
+  --strength-3: #4ade80;
+  --strength-4: #34d399;
+  color-scheme: dark;
+
+  --go: var(--accent-gradient);
+  --on-go: #ffffff;
+  --focus: var(--accent);
+}
+
+:root[data-look="classic"] body {
+  margin: 0;
+  padding: 0;
+  /* Backdrop goes directly on body — no body::before z-index dance needed. */
+  background: var(--bg-gradient);
+  background-attachment: fixed;
+  color: var(--fg);
+  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.5;
+  letter-spacing: -0.005em;
+  position: relative;
+  min-height: 100vh;
+}
+/* Dot-grid overlay above the gradient. pointer-events disabled so it never
+   blocks clicks; sits behind app content via negative z-index. */
+:root[data-look="classic"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: var(--bg-pattern);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse at center top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 50%, rgba(0,0,0,0.15) 100%);
+  -webkit-mask-image: radial-gradient(ellipse at center top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 50%, rgba(0,0,0,0.15) 100%);
+}
+:root[data-look="classic"] body > * {
+  position: relative;
+  z-index: 1;
+}
+:root[data-look="classic"] :is(input, select, textarea):focus {
+  outline: none;
+  border-color: var(--accent) !important;
+  box-shadow: var(--shadow-glow);
+}
+:root[data-look="classic"] :is(h1, h2, h3) { letter-spacing: -0.02em; text-wrap: initial; }
+:root[data-look="classic"] .site-footer { justify-content: center; color: var(--muted-on-bg); font-size: 13px; }
+:root[data-look="classic"] .parcels .tile { border-radius: 8px; }
+/* Home page tracking form. One row on a wide screen; on a phone the carrier
+   picker and the Track button used to sit at their content width, leaving a
+   narrow picker and a small left-aligned button under a full-width input.
+   Stack all three at full width, with a rule between picker and number. */
+@media (max-width: 560px) {
+  :root[data-look="classic"] .track-form > select, :root[data-look="classic"] .track-form > input, :root[data-look="classic"] .track-form > button {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0 !important;
+  }
+  :root[data-look="classic"] .track-form > select {
+    border-bottom: 1px solid var(--border) !important;
+    border-radius: 10px 10px 0 0 !important;
+  }
+  :root[data-look="classic"] .track-form > button {
+    padding-block: 13px !important;
+  }
+}
+/* Loading placeholder blocks (see components/ResultSkeleton.tsx). */
+:root[data-look="classic"] .skeleton {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--neutral-bg) 25%, var(--border) 50%, var(--neutral-bg) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="classic"] .skeleton { animation: none; }
+}

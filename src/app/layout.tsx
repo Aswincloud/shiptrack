@@ -1,10 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import Script from "next/script";
-import { Anek_Latin } from "next/font/google";
+import { Anek_Latin, Inter } from "next/font/google";
 import { getEnvAsync } from "@/lib/env";
 import { readSessionFromCookies } from "@/lib/auth";
+import { readLook } from "@/lib/look";
+import { ClassicHeader } from "./classic/ClassicHeader";
+import { LookSwitch } from "./components/LookSwitch";
 import "./globals.css";
+import "./classic/classic.css";
 
 const CHATWOOT_BASE_URL = "https://support.aswincloud.com";
 const CHATWOOT_WEBSITE_TOKEN = "ZusuzaWiv6NVzZB6hHLa7WmF";
@@ -19,6 +23,9 @@ const anek = Anek_Latin({
   variable: "--font-face",
   display: "swap",
 });
+
+// Only the old look uses it (lib/look.ts), so nobody else downloads it.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap", preload: false });
 
 const SITE_URL = "https://shiptrack.aswincloud.com";
 const SITE_NAME = "ShipTrack";
@@ -96,12 +103,15 @@ export const metadata: Metadata = {
 };
 
 // Browser chrome (mobile address bar, PWA title bar) continues the band.
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffc531" },
-    { media: "(prefers-color-scheme: dark)", color: "#f2b521" },
-  ],
-};
+export async function generateViewport(): Promise<Viewport> {
+  const [light, dark] = (await readLook()) === "classic" ? ["#f8fafc", "#0b1020"] : ["#ffc531", "#f2b521"];
+  return {
+    themeColor: [
+      { media: "(prefers-color-scheme: light)", color: light },
+      { media: "(prefers-color-scheme: dark)", color: dark },
+    ],
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const env = await getEnvAsync();
@@ -109,42 +119,51 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     ? !!(await readSessionFromCookies(env.TOKEN_SECRET))
     : false;
 
+  const look = await readLook();
+
   return (
-    <html lang="en" className={anek.variable}>
+    <html lang="en" className={`${anek.variable} ${inter.variable}`} data-look={look}>
       <body>
-        <header className="site-header">
-          <div className="wrap">
-            <Link href="/" className="brand">
-              {/* A parcel with a strip of tape. */}
-              <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden>
-                <rect x="1" y="1" width="24" height="24" rx="4" fill="currentColor" />
-                <rect x="10" y="1" width="6" height="24" fill="var(--band)" />
-              </svg>
-              ShipTrack
-            </Link>
-            <nav aria-label="Main">
-              {signedIn ? (
-                <>
-                  <Link href="/dashboard">My parcels</Link>
-                  <Link href="/settings" aria-label="Settings">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <circle cx="12" cy="12" r="3" />
-                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                  </svg>
-                  </Link>
-                  <form action="/api/auth/logout" method="POST" style={{ display: "inline" }}>
-                    <button type="submit">Sign out</button>
-                  </form>
-                </>
-              ) : (
-                <>
-                  <Link href="/couriers">Couriers</Link>
-                  <Link href="/login">Sign in</Link>
-                </>
-              )}
-            </nav>
-          </div>
-        </header>
+        {look === "classic" ? (
+          <ClassicHeader signedIn={signedIn} />
+        ) : (
+          <header className="site-header">
+            <div className="wrap">
+              <Link href="/" className="brand">
+                {/* A parcel with a strip of tape. */}
+                <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden>
+                  <rect x="1" y="1" width="24" height="24" rx="4" fill="currentColor" />
+                  <rect x="10" y="1" width="6" height="24" fill="var(--band)" />
+                </svg>
+                ShipTrack
+              </Link>
+              <nav aria-label="Main">
+                <span className="wide-only">
+                  <LookSwitch look={look} />
+                </span>
+                {signedIn ? (
+                  <>
+                    <Link href="/dashboard">My parcels</Link>
+                    <Link href="/settings" aria-label="Settings">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                        <circle cx="12" cy="12" r="3" />
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                      </svg>
+                    </Link>
+                    <form action="/api/auth/logout" method="POST" style={{ display: "inline" }}>
+                      <button type="submit">Sign out</button>
+                    </form>
+                  </>
+                ) : (
+                  <>
+                    <Link href="/couriers">Couriers</Link>
+                    <Link href="/login">Sign in</Link>
+                  </>
+                )}
+              </nav>
+            </div>
+          </header>
+        )}
         {children}
         <footer className="wrap site-footer">
           <Link href="/couriers">Couriers</Link>
@@ -155,6 +174,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <span>
             Free and open source, made by <a href="mailto:aswin@aswincloud.com">Aswin</a>
           </span>
+          <LookSwitch look={look} />
         </footer>
 
         <Script id="chatwoot-settings" strategy="afterInteractive">
