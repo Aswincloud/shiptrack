@@ -30,7 +30,9 @@ export function htmlPage(title: string, bodyHtml: string, status = 200): Respons
     main{padding:22px 24px 40px}main a{color:inherit}
     button{font:inherit;font-weight:700;color:var(--on-go);background:var(--go);border:0;border-radius:8px;padding:12px 24px;cursor:pointer}
     code{font:inherit;font-weight:700}
-    button:focus-visible,a:focus-visible{outline:3px solid currentColor;outline-offset:3px}</style></head>
+    button:focus-visible,a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+    /* Its own text colour would vanish against the page. */
+    button:focus-visible{outline-color:var(--ink)}</style></head>
     <body><header><a href="/">ShipTrack</a><h1>${safeTitle}</h1></header><main>${bodyHtml}</main></body></html>`;
   return new Response(html, {
     status,

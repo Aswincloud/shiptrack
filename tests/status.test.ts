@@ -127,8 +127,10 @@ describe("alerts are unchanged", () => {
     const p = statusChangeEmail({ ...base, oldStatus: "pending", newStatus: "pending", description: "Out For Pickup" });
     expect(p.html).toContain("Awaiting pickup");
     expect(p.html).toContain("Before that: Not picked up yet");
-    const d = statusChangeEmail({ ...base, carrier: "bluedart", oldStatus: "in_transit", newStatus: "delivered", description: "Shipment Delivered", location: "Puducherry" });
+    const d = statusChangeEmail({ ...base, carrier: "bluedart", oldStatus: "in_transit", newStatus: "delivered", headline: "Delivered in Puducherry", description: "POD uploaded", location: "Chennai" });
     expect(d.subject).toBe("376175227499: Delivered in Puducherry");
+    // A retry has no history: the scan's place must not pass for the delivery's.
+    expect(statusChangeEmail({ ...base, oldStatus: null, newStatus: "delivered", description: "POD uploaded", location: "Chennai" }).subject).toBe("376175227499: Delivered");
     expect(d.html).toContain('bgcolor="#17784d"');
     const x = statusChangeEmail({ ...base, label: "<b>gift</b>", oldStatus: null, newStatus: "in_transit", description: "<img src=x>", location: "<i>Pune</i>" });
     expect(x.html).not.toMatch(/<img|<i>|<b>gift/);

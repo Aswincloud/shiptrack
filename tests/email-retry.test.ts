@@ -4,6 +4,8 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { processWatch } from "../workers/poller/index";
 import { GIVE_UP_SECONDS, retryFailedEmails } from "../workers/poller/email-retry";
 import { getWatch } from "@/lib/db";
+import { headline } from "@/lib/journey";
+import { getCarrier } from "@/carriers/registry";
 import { fixture } from "./helpers";
 import { makeSqliteD1 } from "./sqlite-d1";
 
@@ -78,6 +80,20 @@ describe("alert email retries", () => {
     mailUp = true;
     expect(await retry(NOW + 900)).toBe(1);
     expect(mails[0].subject).toMatch(/Delivered/);
+  });
+
+  it("says the same as the tracking page, and only the status on a retry", async () => {
+    feed = fixture("tpc", "delivered.txt");
+    const page = headline(await getCarrier("tpc")!.track("PON8334106"));
+    expect(page).toMatch(/^Delivered in /);
+    await poll();
+    expect(mails[0].subject).toBe(`PON8334106: ${page}`);
+    sqlite.exec(`UPDATE watches SET status = 'active', last_event_hash = NULL`);
+    mailUp = false;
+    await poll();
+    mailUp = true;
+    await retry(NOW + 900);
+    expect(mails[1].subject).toBe("PON8334106: Delivered");
   });
 
   it("drops the waiting alert when a newer one gets through", async () => {

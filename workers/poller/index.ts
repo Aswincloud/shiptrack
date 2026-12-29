@@ -15,6 +15,7 @@ import {
   type WatchRow,
 } from "../../src/lib/db";
 import { sendEmail, watchExpiredEmail } from "../../src/lib/email";
+import { headline } from "../../src/lib/journey";
 import { signToken } from "../../src/lib/tokens";
 import { getCarrier } from "../../src/carriers/registry";
 import { amazonLegacyTime } from "../../src/carriers/amazon";
@@ -188,6 +189,7 @@ export async function processWatch(env: Env, w: WatchRow): Promise<void> {
     const alert = {
       oldStatus: w.last_known_status,
       newStatus: status,
+      headline: headline({ ...result, status }),
       event: latest,
       estimatedDelivery: eta ?? w.estimated_delivery,
     };

@@ -14,6 +14,7 @@ export const emailResend: Notifier = {
       label: payload.watch.label,
       oldStatus: payload.oldStatus,
       newStatus: payload.newStatus,
+      headline: payload.headline,
       description: payload.event.description,
       location: payload.event.location,
       timestamp: payload.event.timestamp,

@@ -1,7 +1,6 @@
 import { formatEta, formatEventTime } from "./dates";
 import { displayStatus } from "./status";
-import { headline, toneOf, type Tone } from "./journey";
-import type { ShipmentStatus } from "../carriers/types";
+import { toneOf, type Tone } from "./journey";
 import { carrierName } from "../carriers/names";
 export interface EmailEnv {
   RESEND_API_KEY: string;
@@ -228,6 +227,8 @@ export function statusChangeEmail(args: {
   label?: string | null;
   oldStatus: string | null;
   newStatus: string;
+  /** The tracking page's answer, from headline() over the whole scan history. */
+  headline?: string;
   description: string;
   location?: string;
   timestamp?: string;
@@ -235,13 +236,9 @@ export function statusChangeEmail(args: {
   unsubscribeUrl: string;
 }): { subject: string; html: string; text: string; unsubscribeUrl: string } {
   const ref = args.label ?? args.trackingNumber;
-  // The same one-line answer as the tracking page ("It's at the Pune hub",
-  // "Label created"), from this scan's own words and place.
-  const status = args.newStatus as ShipmentStatus;
-  const answer = headline({
-    status,
-    events: [{ status, description: args.description, location: args.location, timestamp: args.timestamp ?? "" }],
-  });
+  // Without the history, just the status: this scan's place alone may not be
+  // where it was delivered (a "POD uploaded" at a hub, a courier's summary).
+  const answer = args.headline ?? displayStatus(args.newStatus, args.description);
   const subject = `${ref}: ${answer}`;
   const meta = [formatEventTime(args.timestamp), args.location].filter(Boolean).join(", ");
   // The main button opens this shipment's public tracking page, which needs no
@@ -252,7 +249,7 @@ export function statusChangeEmail(args: {
   const html = shell({
     preheader: `${args.description}${meta ? `, ${meta}` : ""}`,
     heading: answer,
-    tone: toneOf(status),
+    tone: toneOf(args.newStatus),
     bodyHtml: `
       <p style="margin:0 0 18px;">
         <strong>${escapeHtml(args.description)}</strong>${meta ? `<br><span style="color:${SOFT};">${escapeHtml(meta)}</span>` : ""}

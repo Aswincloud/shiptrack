@@ -133,9 +133,8 @@ function WatchRow({
         ? "Waiting for that address to confirm"
         : w.lastKnownStatus
           ? displayStatus(w.lastKnownStatus, w.lastEventDescription)
-          : // Active watch with no scan yet — e.g. a pre-tracked AWB the carrier
-            // hasn't ingested. Make that explicit rather than showing "active".
-            "Not in the courier’s system yet";
+          : // Just added and not checked yet, or the courier has no scans for it.
+            "No updates from the courier yet";
   const isFinished = w.status === "cancelled" || w.status === "completed";
   const name = w.label ?? w.trackingNumber;
   const courier = carrierName(w.carrier);

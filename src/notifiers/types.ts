@@ -12,6 +12,9 @@ export interface NotificationPayload {
   oldStatus: string | null;
   newStatus: string;
   event: TrackingEvent;
+  // The one-line answer from the whole scan history. A retried email has only
+  // its own scan, so it goes without and shows the plain status.
+  headline?: string;
   // Carrier's expected delivery date, when it publishes one.
   estimatedDelivery?: string | null;
   unsubscribeUrl: string;
