@@ -81,6 +81,7 @@ import os
 import re
 import sys
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -96,6 +97,7 @@ UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
 ARTICLE_RE = re.compile(r"^[A-Z]{2}[0-9]{9}[A-Z]{2}\Z")
 
 INDIAPOST_BASE = "https://www.indiapost.gov.in"
+INDIAPOST_DOMAIN = "indiapost.gov.in"
 INDIAPOST_CAPTCHA_URL = "https://app.indiapost.gov.in/becaptcha/captcha_generator?captcha_type=image"
 # Next.js server-action IDs as of Dec 2026; _indiapost_action_ids() refreshes
 # them from the live JS chunks and only falls back to these.
@@ -107,6 +109,7 @@ PODNO_RE = re.compile(r"^[A-Z0-9]{6,20}\Z")
 AWB_RE = re.compile(r"^[A-Z0-9]{8,12}\Z")
 
 TPC_FEED_URL = "https://www.tpcglobe.com/TPCWebService/TrackMobDe.ashx"
+TPC_DOMAIN = "tpcglobe.com"
 
 DTDC_BASE = "https://www.dtdc.com"
 # AES-256-GCM key for the captcha image, shipped in DTDC's own
@@ -152,7 +155,8 @@ def fetch_tpc(podno: str):
         headers={"User-Agent": UA, "Accept": "text/plain, */*"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=UPSTREAM_TIMEOUT) as r:
+        opener = urllib.request.build_opener(SameSiteRedirects(TPC_DOMAIN))
+        with opener.open(req, timeout=UPSTREAM_TIMEOUT) as r:
             body = r.read(MAX_UPSTREAM + 1)
             if len(body) > MAX_UPSTREAM:
                 raise UpstreamError(502, "upstream too large\n")
@@ -167,15 +171,8 @@ def fetch_tpc(podno: str):
         raise UpstreamError(504, "upstream unreachable\n")
 
 
-def is_dtdc_url(url) -> bool:
-    """True for an https URL on dtdc.com or one of its subdomains.
-
-    pull-details answers with the URL the signed payload should be posted to,
-    and DTDC may redirect along the way. Both are values the upstream chooses,
-    and this process runs inside the operator's own network, so they are
-    checked like our own input: the module promise above - "can't be aimed at
-    arbitrary URLs" - has to hold for where a response sends us as well.
-    """
+def is_https_url_on(url, domain) -> bool:
+    """True for an https URL on `domain` or one of its subdomains."""
     if not isinstance(url, str):
         return False
     try:
@@ -188,17 +185,44 @@ def is_dtdc_url(url) -> bool:
         return False
     if port not in (None, 443):
         return False
-    return host == "dtdc.com" or host.endswith(".dtdc.com")
+    return host == domain or host.endswith("." + domain)
 
 
-class DtdcOnlyRedirects(urllib.request.HTTPRedirectHandler):
-    """Follow redirects only while they stay on DTDC over https."""
+def is_dtdc_url(url) -> bool:
+    """True for an https URL on dtdc.com or one of its subdomains.
+
+    pull-details answers with the URL the signed payload should be posted to,
+    and DTDC may redirect along the way. Both are values the upstream chooses,
+    and this process runs inside the operator's own network, so they are
+    checked like our own input: the module promise above - "can't be aimed at
+    arbitrary URLs" - has to hold for where a response sends us as well.
+    """
+    return is_https_url_on(url, "dtdc.com")
+
+
+class SameSiteRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow redirects only while they stay on one courier's domain over https.
+
+    Every upstream gets one: a redirect is a URL the upstream chooses, and
+    urllib would otherwise follow it anywhere, including to plain http and to
+    addresses inside the operator's network.
+    """
+
+    def __init__(self, domain):
+        self.domain = domain
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not is_dtdc_url(newurl):
-            log.warning("dtdc redirect off-site refused: %s", urllib.parse.urlsplit(newurl).hostname)
-            raise urllib.error.HTTPError(req.full_url, code, "redirect off dtdc.com refused", headers, fp)
+        if not is_https_url_on(newurl, self.domain):
+            log.warning("redirect off %s refused: %s", self.domain, urllib.parse.urlsplit(newurl).hostname)
+            raise urllib.error.HTTPError(req.full_url, code, f"redirect off {self.domain} refused", headers, fp)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+class DtdcOnlyRedirects(SameSiteRedirects):
+    """Follow redirects only while they stay on DTDC over https."""
+
+    def __init__(self):
+        super().__init__("dtdc.com")
 
 
 def _dtdc_request(opener, url, data=None, headers=None, method=None):
@@ -295,6 +319,10 @@ def fetch_dtdc(awb: str):
 
 _action_ids = None
 _action_ids_lock = threading.Lock()
+# After a discovery that didn't find both IDs, when to look again. Until then
+# lookups use the fallbacks without re-reading every JS chunk each time.
+_action_ids_retry_at = 0.0
+INDIAPOST_DISCOVERY_RETRY = 600  # seconds
 
 
 def _indiapost_action_ids(opener):
@@ -303,13 +331,18 @@ def _indiapost_action_ids(opener):
     These are Next.js build hashes: they change whenever India Post
     redeploys, so scrape them from the site's JS chunks (looking for the
     createServerReference calls by export name) and cache them for the
-    life of the process. Falls back to the hardcoded constants.
+    life of the process. Falls back to the hardcoded constants, which are
+    kept only for INDIAPOST_DISCOVERY_RETRY: one failed discovery (the
+    homepage's occasional 502) used to pin the fallbacks until the service
+    was restarted, so tracking stayed broken after India Post's next redeploy.
     """
-    global _action_ids
+    global _action_ids, _action_ids_retry_at
     with _action_ids_lock:
         if _action_ids:
             return _action_ids
         ids = {"token": INDIAPOST_ACTION_TOKEN, "track": INDIAPOST_ACTION_TRACK}
+        if time.monotonic() < _action_ids_retry_at:
+            return ids
         try:
             with opener.open(
                 urllib.request.Request(INDIAPOST_BASE + "/", headers={"User-Agent": UA}),
@@ -342,9 +375,12 @@ def _indiapost_action_ids(opener):
                         ids[key] = m.group(1)
                         found.add(key)
             log.info("indiapost action ids: token=%s track=%s", ids["token"][:8], ids["track"][:8])
+            if len(found) == len(wanted):
+                _action_ids = ids
         except Exception as e:
             log.warning("indiapost action id discovery failed (%s); using fallbacks", e)
-        _action_ids = ids
+        if _action_ids is None:
+            _action_ids_retry_at = time.monotonic() + INDIAPOST_DISCOVERY_RETRY
         return ids
 
 
@@ -390,8 +426,11 @@ def fetch_indiapost(article: str):
         raise UpstreamError(503, "indiapost relay not configured\n")
 
     opener = urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
+        urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),
+        SameSiteRedirects(INDIAPOST_DOMAIN),
     )
+    # The captcha host is fetched without the session's cookies, as before.
+    captcha_opener = urllib.request.build_opener(SameSiteRedirects(INDIAPOST_DOMAIN))
     try:
         # Session cookies first; the odd 502 from India Post's WAF is
         # transient, so retry the token step a few times.
@@ -417,7 +456,7 @@ def fetch_indiapost(article: str):
 
         for attempt in range(1, INDIAPOST_MAX_CAPTCHA_ATTEMPTS + 1):
             req = urllib.request.Request(INDIAPOST_CAPTCHA_URL, headers={"User-Agent": UA})
-            with urllib.request.urlopen(req, timeout=UPSTREAM_TIMEOUT) as r:
+            with captcha_opener.open(req, timeout=UPSTREAM_TIMEOUT) as r:
                 cap = json.load(r)
             png = base64.b64decode(cap["content"].split(",", 1)[1])
             guess = ocr_captcha(png)
