@@ -821,18 +821,24 @@ export async function purgeDeliveredWatches(
   now: number,
   keep: { accountSeconds: number; guestSeconds: number },
 ): Promise<number> {
-  const stale = `status = 'completed' AND completed_at IS NOT NULL
-         AND completed_at <= CASE WHEN user_id IS NULL THEN ? ELSE ? END`;
-  const cutoffs = [now - keep.guestSeconds, now - keep.accountSeconds];
+  // Runs on every poll, so neither lookup may walk the year of parcels we keep:
+  // the account one is bounded by idx_watches_completed, and the unary + sends
+  // the guest one to idx_watches_user, which reads guest rows only.
+  const stale = [
+    { where: `user_id IS NOT NULL AND status = 'completed' AND completed_at <= ?`, cutoff: now - keep.accountSeconds },
+    { where: `user_id IS NULL AND +status = 'completed' AND +completed_at <= ?`, cutoff: now - keep.guestSeconds },
+  ];
 
   // Delete events explicitly — D1 doesn't enforce ON DELETE CASCADE unless
   // PRAGMA foreign_keys is on, which isn't guaranteed per-connection. The batch
   // is one transaction, so a watch never loses its history without going too.
-  const [, res] = await db.batch([
-    db.prepare(`DELETE FROM events WHERE watch_id IN (SELECT id FROM watches WHERE ${stale})`).bind(...cutoffs),
-    db.prepare(`DELETE FROM watches WHERE ${stale}`).bind(...cutoffs),
-  ]);
-  return res.meta?.changes ?? 0;
+  const results = await db.batch(
+    stale.flatMap(({ where, cutoff }) => [
+      db.prepare(`DELETE FROM events WHERE watch_id IN (SELECT id FROM watches WHERE ${where})`).bind(cutoff),
+      db.prepare(`DELETE FROM watches WHERE ${where}`).bind(cutoff),
+    ]),
+  );
+  return (results[1].meta?.changes ?? 0) + (results[3].meta?.changes ?? 0);
 }
 
 export async function recordEvent(
