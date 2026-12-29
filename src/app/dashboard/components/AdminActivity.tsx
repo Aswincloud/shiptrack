@@ -10,14 +10,15 @@ export function AdminActivity({ counts }: { counts: CountRow[] }) {
   const total = (event: CountEvent, carrier?: string) =>
     counts.filter((c) => c.event === event && (carrier === undefined || c.carrier === carrier)).reduce((a, c) => a + c.n, 0);
 
-  const tiles: [string, number, string?][] = [
+  const tiles: [name: string, n: number, problem?: string, note?: string][] = [
     ["Parcels found", total("lookup_ok")],
     ["Alerts asked for", total("alert_requested")],
     ["Alerts switched on", total("alert_on")],
     ["Alert emails sent", total("email_sent"), total("email_failed") > 0 ? `${total("email_failed")} failed, then retried` : undefined],
     ["WhatsApp alerts sent", total("whatsapp_sent")],
+    ["Switched to the old look", total("look_classic"), undefined, `${total("look_new")} switched back`],
   ];
-  const carriers = [...new Set(counts.map((c) => c.carrier))].sort((a, b) => total("lookup_ok", b) - total("lookup_ok", a) || a.localeCompare(b));
+  const carriers = [...new Set(counts.filter((c) => c.carrier !== "site").map((c) => c.carrier))].sort((a, b) => total("lookup_ok", b) - total("lookup_ok", a) || a.localeCompare(b));
 
   return (
     <div style={{ marginBottom: 32 }}>
@@ -25,11 +26,12 @@ export function AdminActivity({ counts }: { counts: CountRow[] }) {
         Activity, last {ACTIVITY_DAYS} days
       </h2>
       <div style={{ ...cardStyle, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 16 }}>
-        {tiles.map(([name, n, note]) => (
+        {tiles.map(([name, n, problem, note]) => (
           <div key={name}>
             <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em" }}>{n.toLocaleString("en-IN")}</div>
             <div style={{ fontSize: 13, color: "var(--muted)" }}>{name}</div>
-            {note && <div style={{ fontSize: 12, color: "var(--danger)" }}>{note}</div>}
+            {problem && <div style={{ fontSize: 12, color: "var(--danger)" }}>{problem}</div>}
+            {note && <div style={{ fontSize: 12, color: "var(--muted)" }}>{note}</div>}
           </div>
         ))}
       </div>
@@ -61,7 +63,7 @@ export function AdminActivity({ counts }: { counts: CountRow[] }) {
           </table>
         </div>
       )}
-      <p style={{ fontSize: 12, color: "var(--muted-on-bg)", margin: "8px 4px 0", lineHeight: 1.5 }}>
+      <p style={{ fontSize: 12, color: "var(--muted)", margin: "8px 4px 0", lineHeight: 1.5 }}>
         &ldquo;Not found&rdquo; runs high: auto-detect asks several couriers about each number, and all but one say no.
         Visits by bots to shared links are included. Errors include the poller&rsquo;s own checks.
       </p>

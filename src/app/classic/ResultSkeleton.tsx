@@ -1,4 +1,6 @@
-import { cardStyle } from "../styles";
+// Part of the old look, kept for people who prefer it (see src/lib/look.ts).
+// A frozen copy: fix bugs here only if they matter before the folder is deleted.
+import { cardStyle } from "./styles";
 
 // Placeholder shown while a lookup is in flight. Mirrors the result card's
 // layout (header block + three timeline rows) so the page doesn't jump when

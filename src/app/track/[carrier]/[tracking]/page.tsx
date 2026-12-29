@@ -7,14 +7,13 @@ import { CarrierError, trackOptionsFromEnv, type TrackingResult } from "@/carrie
 import { getEnvAsync } from "@/lib/env";
 import { clientIpFromHeaders } from "@/lib/rate-limit";
 import { allowPublicLookup, LOOKUP_LIMITED_MESSAGE } from "@/lib/track-limit";
-import { displayStatus } from "@/lib/status";
+import { headline, toneOf } from "@/lib/journey";
+import { readLook } from "@/lib/look";
+import { ClassicTrack } from "@/app/classic/ClassicTrack";
 import { count, lookupFailure } from "@/lib/counts";
-import { Timeline } from "@/app/components/Timeline";
-import { ResultMeta } from "@/app/components/ResultMeta";
-import { ShareButton } from "@/app/components/ShareButton";
-import { CopyButton } from "@/app/components/CopyButton";
+import { ParcelAnswer } from "@/app/components/ParcelAnswer";
+import { ParcelDetails } from "@/app/components/ParcelDetails";
 import { WatchRequestForm } from "@/app/components/WatchRequestForm";
-import { cardStyle, statusPillStyle, buttonStyle } from "@/app/styles";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +61,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const { result } = await lookup(carrierId, tracking);
   const path = `/track/${carrierId}/${tracking}`;
 
-  const status = result ? displayStatus(result.status, result.events[result.events.length - 1]?.description) : null;
+  const status = result ? headline(result) : null;
   const title = status ? `${tracking} · ${status}` : `Track ${tracking} (${carrierName})`;
 
   let description = `Live tracking status and scan history for ${carrierName} shipment ${tracking}.`;
@@ -94,125 +93,80 @@ export default async function PublicTrackPage({ params }: { params: Promise<Para
   const { carrier: carrierId, tracking } = await params;
   const carrier = getCarrier(carrierId);
 
+  if ((await readLook()) === "classic") {
+    const { result, error } = await lookup(carrierId, tracking);
+    return <ClassicTrack carrier={carrier} carrierId={carrierId} tracking={tracking} result={result} error={error} />;
+  }
+
   if (!carrier) {
     return (
-      <Shell>
-        <div style={{ ...cardStyle, textAlign: "center", padding: "40px 24px" }}>
-          <div style={{ fontSize: 28, marginBottom: 8 }}>🤔</div>
-          <div style={{ fontWeight: 600 }}>Unknown carrier &ldquo;{carrierId}&rdquo;</div>
-          <p style={{ color: "var(--muted)", fontSize: 14 }}>
-            <Link href="/">Go to ShipTrack</Link> to track a different shipment.
-          </p>
-        </div>
-      </Shell>
+      <Message title="We don’t know that courier">
+        This link asks for “{carrierId}”. <Link href="/">Look the number up</Link> instead and we’ll work out who has it.
+      </Message>
     );
   }
 
   const { result, error } = await lookup(carrierId, tracking);
-  const errorMsg: string | null = !error
-    ? null
-    : error === "not_found"
-      ? "No tracking information found for this shipment."
-      : error === "rate_limited"
-        ? LOOKUP_LIMITED_MESSAGE
-        : error === "invalid_input"
-          ? // A mistyped or truncated link: retrying can never help, so don't suggest it.
-            `That doesn't look like a ${carrier.name} tracking number. Check the number and try again.`
-          : "Couldn't load tracking right now. Try again shortly.";
+
+  if (!result) {
+    const [title, msg] =
+      error === "not_found"
+        ? ["Nothing found yet", `${carrier.name} doesn’t know ${tracking}. A parcel booked today can take from a few hours to a day to show up.`]
+        : error === "rate_limited"
+          ? ["Too many lookups", LOOKUP_LIMITED_MESSAGE]
+          : error === "invalid_input"
+            ? // A mistyped or truncated link: retrying can never help, so don't suggest it.
+              ["That number doesn’t fit", `${tracking} isn’t shaped like a ${carrier.name} number. Check that the link is complete.`]
+            : [`Couldn’t reach ${carrier.name}`, "Their site isn’t answering properly. Open this page again shortly."];
+    return (
+      <Message title={title} waiting={error === "not_found"} text={msg}>
+        <Link href="/">Look up another parcel</Link>
+        {/* A number the courier doesn't know is usually one it hasn't scanned
+            yet, so offer to watch it rather than leaving a dead end. */}
+        {error === "not_found" && (
+          <div style={{ marginTop: 32 }}>
+            <WatchRequestForm carrier={carrierId} carrierName={carrier.name} trackingNumber={tracking} />
+          </div>
+        )}
+      </Message>
+    );
+  }
 
   return (
-    <Shell>
-      {errorMsg && (
-        <div style={{ ...cardStyle, borderColor: "var(--danger-border)", background: "var(--danger-bg)", color: "var(--danger)", display: "flex", gap: 10, alignItems: "flex-start" }}>
-          <span aria-hidden style={{ fontSize: 16, lineHeight: 1.4 }}>⚠</span>
-          <div>
-            <div style={{ fontSize: 14, fontWeight: 500 }}>{errorMsg}</div>
-            {error === "not_found" && (
-              <div style={{ fontSize: 13, marginTop: 4, color: "var(--fg-soft, var(--muted))" }}>
-                Freshly booked shipments can take a few hours to show up at {carrier.name}. Please check back
-                later.
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* A number the carrier doesn't know is usually one it hasn't ingested
-          yet, so offer to watch it rather than leaving the visitor at a dead
-          end. No account needed — the API confirms the address by email. */}
-      {error === "not_found" && (
-        <div style={{ ...cardStyle, marginTop: 16 }}>
-          <WatchRequestForm carrier={carrierId} carrierName={carrier.name} trackingNumber={tracking} />
-        </div>
-      )}
-
-      {result && (
-        <div style={{ ...cardStyle, padding: 0, overflow: "hidden", boxShadow: "var(--shadow-md)" }}>
-          <div style={{ padding: "20px 24px", borderBottom: "1px solid var(--border)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-              <div>
-                <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 500, marginBottom: 4 }}>
-                  {carrier.name.toUpperCase()} · WAYBILL
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ fontFamily: "ui-monospace, monospace", fontSize: 18, fontWeight: 600 }}>
-                    {result.trackingNumber}
-                  </span>
-                  <CopyButton value={result.trackingNumber} />
-                </div>
-              </div>
-              <span style={statusPillStyle(result.status)}>{displayStatus(result.status, result.events[result.events.length - 1]?.description)}</span>
-            </div>
-            {result.origin && result.destination && (
-              <div style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 12, fontSize: 14, color: "var(--fg-soft)" }}>
-                <span style={{ fontWeight: 500 }}>{result.origin}</span>
-                <span style={{ flex: 1, height: 1, background: "linear-gradient(90deg, var(--border-strong), var(--accent), var(--border-strong))" }} />
-                <span style={{ fontWeight: 500 }}>{result.destination}</span>
-              </div>
-            )}
-            <ResultMeta events={result.events} estimatedDelivery={result.estimatedDelivery} />
-            <div style={{ marginTop: 16 }}>
-              <ShareButton
-                title={`Track ${result.trackingNumber}`}
-                text={`Tracking ${carrier.name} shipment ${result.trackingNumber} — ${displayStatus(result.status, result.events[result.events.length - 1]?.description)}`}
-              />
-            </div>
-          </div>
-          <div style={{ padding: "8px 24px 20px" }}>
-            <Timeline events={result.events} />
-          </div>
-        </div>
-      )}
-
-      {/* Found and still moving: offer alerts here too, not just on the home
-          page. Same form as the not-found case (email confirm or WhatsApp
-          code for guests; signed-in users' own address activates directly).
-          Nothing to watch once it's delivered or returned. */}
-      {result && result.status !== "delivered" && result.status !== "returned" && (
-        <div style={{ ...cardStyle, marginTop: 16 }}>
-          <WatchRequestForm carrier={carrierId} carrierName={carrier.name} trackingNumber={tracking} mode="changes" />
-        </div>
-      )}
-
-      <div style={{ marginTop: 24, textAlign: "center" }}>
-        <Link href="/" style={{ ...buttonStyle, textDecoration: "none", display: "inline-block" }}>
-          Track another shipment
-        </Link>
-      </div>
-    </Shell>
+    <main>
+      <section className="band" data-tone={toneOf(result.status)}>
+        <ParcelAnswer result={result} />
+      </section>
+      <ParcelDetails
+        result={result}
+        carrierName={carrier.name}
+        // Nothing to watch once it's delivered or returned. Guests confirm by
+        // email or WhatsApp code; a signed-in visitor's own address starts at once.
+        alerts={
+          result.status !== "delivered" && result.status !== "returned" ? (
+            <WatchRequestForm carrier={carrierId} carrierName={carrier.name} trackingNumber={tracking} mode="changes" />
+          ) : undefined
+        }
+      />
+      <p className="wrap" style={{ margin: "0 auto 24px" }}>
+        <Link href="/">Look up another parcel</Link>
+      </p>
+    </main>
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Message({ title, text, waiting, children }: { title: string; text?: string; waiting?: boolean; children: React.ReactNode }) {
   return (
-    <main style={{ maxWidth: 640, margin: "0 auto", padding: "48px 24px" }}>
-      <h1 style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", marginBottom: 4 }}>
-        Shipment tracking
-      </h1>
-      <p style={{ color: "var(--muted-on-bg)", fontSize: 14, margin: "0 0 24px" }}>
-        Shared via <Link href="/">ShipTrack</Link>
-      </p>
-      {children}
+    <main>
+      <section className="band" data-tone={waiting ? "waiting" : undefined}>
+        <div className="wrap answer">
+          <h1>{title}</h1>
+          {text && <p>{text}</p>}
+        </div>
+      </section>
+      <div className="wrap under single">
+        <div>{children}</div>
+      </div>
     </main>
   );
 }

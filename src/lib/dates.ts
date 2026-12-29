@@ -111,7 +111,9 @@ export function formatCarrierDate(d: Date, withTime = true): string {
 }
 
 // Coarse relative phrase for "how fresh is this scan". Deliberately rounds
-// hard — "3 h ago" is what people want to know, not "2 h 47 min ago".
+// hard — "3 hours ago" is what people want to know, not "2 h 47 min ago".
+const units = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+
 export function relativeTime(d: Date, now: Date = new Date()): string {
   const diff = now.getTime() - d.getTime();
   const abs = Math.abs(diff);
@@ -119,10 +121,10 @@ export function relativeTime(d: Date, now: Date = new Date()): string {
   const min = Math.round(abs / 60_000);
   let phrase: string;
   if (min < 1) phrase = "just now";
-  else if (min < 60) phrase = `${min} min`;
-  else if (min < 60 * 24) phrase = `${Math.round(min / 60)} h`;
-  else if (min < 60 * 24 * 14) phrase = `${Math.round(min / (60 * 24))} d`;
-  else phrase = `${Math.round(min / (60 * 24 * 7))} wk`;
+  else if (min < 60) phrase = units(min, "minute");
+  else if (min < 60 * 24) phrase = units(Math.round(min / 60), "hour");
+  else if (min < 60 * 24 * 14) phrase = units(Math.round(min / (60 * 24)), "day");
+  else phrase = units(Math.round(min / (60 * 24 * 7)), "week");
   if (phrase === "just now") return phrase;
   return future ? `in ${phrase}` : `${phrase} ago`;
 }

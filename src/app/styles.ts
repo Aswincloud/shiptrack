@@ -3,51 +3,45 @@ import type { CSSProperties } from "react";
 export const inputStyle: CSSProperties = {
   background: "var(--card)",
   color: "var(--fg)",
-  border: "1px solid var(--border)",
-  borderRadius: 10,
-  padding: "11px 14px",
-  fontSize: 14,
-  transition: "border-color 0.15s, box-shadow 0.15s",
+  border: "1.5px solid var(--border-strong)",
+  borderRadius: 8,
+  padding: "10px 14px",
+  fontSize: 16, // below 16px, iPhones zoom the page when the box is tapped
 };
 
 export const buttonStyle: CSSProperties = {
-  background: "var(--accent-gradient)",
-  color: "#fff",
+  background: "var(--go)",
+  color: "var(--on-go)",
   border: "none",
-  borderRadius: 10,
+  borderRadius: 8,
   padding: "11px 20px",
-  fontSize: 14,
-  fontWeight: 600,
+  fontSize: 16,
+  fontWeight: 700,
   cursor: "pointer",
-  boxShadow: "var(--shadow-md)",
-  transition: "transform 0.1s, box-shadow 0.15s, opacity 0.15s",
-  letterSpacing: "-0.005em",
 };
 
 export const buttonGhostStyle: CSSProperties = {
-  background: "var(--card)",
-  color: "var(--fg-soft)",
-  border: "1px solid var(--border)",
-  borderRadius: 10,
-  padding: "11px 20px",
-  fontSize: 14,
-  fontWeight: 500,
+  background: "transparent",
+  color: "var(--fg)",
+  border: "1.5px solid var(--border-strong)",
+  borderRadius: 8,
+  padding: "10px 18px",
+  fontSize: 15,
+  fontWeight: 600,
   cursor: "pointer",
-  transition: "background 0.15s, border-color 0.15s",
 };
 
 export const cardStyle: CSSProperties = {
   background: "var(--card)",
   border: "1px solid var(--border)",
-  borderRadius: 16,
+  borderRadius: 10,
   padding: 24,
-  boxShadow: "var(--shadow)",
 };
 
 export const pageWrapStyle: CSSProperties = {
   maxWidth: 480,
   margin: "0 auto",
-  padding: "64px 20px",
+  padding: "44px 20px 64px",
 };
 
 // Preset poll intervals shown in the UI. Custom values are also allowed
@@ -86,12 +80,11 @@ export function statusPillStyle(status: string): CSSProperties {
     alignItems: "center",
     gap: 6,
     padding: "4px 10px",
-    borderRadius: 999,
-    fontSize: 12,
+    borderRadius: 5,
+    fontSize: 13,
     fontWeight: 600,
     background: palette.bg,
     border: `1px solid ${palette.border}`,
     color: palette.color,
-    letterSpacing: "-0.005em",
   };
 }

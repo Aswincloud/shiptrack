@@ -92,8 +92,8 @@ export function DashboardClient({
             style={{
               padding: "10px 18px",
               borderRadius: 10,
-              background: "var(--accent-gradient)",
-              color: "#fff",
+              background: "var(--go)",
+              color: "var(--on-go)",
               textDecoration: "none",
               fontSize: 14,
               fontWeight: 600,

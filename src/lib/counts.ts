@@ -18,7 +18,10 @@ export type CountEvent =
   | "alert_on"
   | "email_sent"
   | "email_failed"
-  | "whatsapp_sent";
+  | "whatsapp_sent"
+  // Switches between the two looks (lib/look.ts), with "site" for the courier.
+  | "look_classic"
+  | "look_new";
 
 const KEEP_DAYS = 400;
 
@@ -28,7 +31,8 @@ export function indianDay(nowSec: number): string {
 }
 
 /**
- * Add one to today's total. `carrier` must be an id from the registry, never
+ * Add one to today's total. `carrier` must be an id from the registry (or
+ * "site" for something that isn't about a courier), never
  * text from a request, so the table can't be filled with junk. Never throws:
  * counting must not break the thing being counted.
  */

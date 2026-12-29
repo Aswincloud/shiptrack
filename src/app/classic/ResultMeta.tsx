@@ -1,6 +1,8 @@
+// Part of the old look, kept for people who prefer it (see src/lib/look.ts).
+// A frozen copy: fix bugs here only if they matter before the folder is deleted.
 import type { TrackingEvent } from "@/carriers/types";
 import { displayCarrierDate, formatEta } from "@/lib/dates";
-import { TimeAgo } from "./TimeAgo";
+import { TimeAgo } from "../components/TimeAgo";
 
 // The lines under the waybill: the newest scan in the carrier's own words
 // (the status pill is a short label for it), when it happened (normalised,

@@ -1,180 +1,151 @@
+/* Colours come from painted lorries: marigold, bottle green, signal red. The
+   band at the top is the only loud thing on a page; everything under it is plain. */
 :root {
-  --bg: #f8fafc;
-  --bg-gradient:
-    radial-gradient(circle at 12% 18%, rgba(139, 92, 246, 0.55) 0%, transparent 45%),
-    radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.55) 0%, transparent 48%),
-    radial-gradient(circle at 78% 82%, rgba(236, 72, 153, 0.50) 0%, transparent 50%),
-    radial-gradient(circle at 22% 88%, rgba(34, 197, 94, 0.45) 0%, transparent 46%),
-    linear-gradient(135deg, #eef2ff 0%, #faf5ff 50%, #fce7f3 100%);
-  --bg-pattern: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='1.5' cy='1.5' r='1.4' fill='%236366f1' fill-opacity='0.45'/></svg>");
-  --fg: #0f172a;
-  --fg-soft: #1e293b;
-  --muted: #64748b;
-  --muted-soft: #94a3b8;
-  /* Secondary text that sits straight on the page backdrop rather than on a
-     card. --muted is tuned for white; on the coloured gradient it drops to
-     about 2.5:1. */
-  --muted-on-bg: #334155;
-  /* Text tokens (accent, success, danger, warning, info) are the darkest step
-     that still reads as the same hue: each is at least 4.5:1 on the card and
-     on its own tinted background. The lighter indigo stays in the gradients. */
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-soft: #eef2ff;
-  --accent-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-  --accent-gradient-hover: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --bg: #f4f7f3;
+  --fg: #0f2e26;
+  --fg-soft: #24463c;
+  --muted: #4c655c;
+  --muted-soft: #7b9087;
+  --accent: #0b6b4b;                      /* links and small highlights */
+  --accent-hover: #074a33;
+  --accent-soft: #e2eee7;
+  --go: #0f2e26;                          /* main buttons */
+  --on-go: #ffffff;
+  --border: #d3ddd7;
+  --border-strong: #8ba197;
   --card: #ffffff;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow: 0 2px 6px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-md: 0 6px 16px -2px rgba(15, 23, 42, 0.10), 0 2px 4px -2px rgba(15, 23, 42, 0.06);
-  --shadow-lg: 0 14px 32px -6px rgba(15, 23, 42, 0.14), 0 6px 12px -4px rgba(15, 23, 42, 0.08);
-  --shadow-glow: 0 0 0 4px rgba(99, 102, 241, 0.18);
-  --success: #047857;
-  --success-bg: #ecfdf5;
-  --success-border: #a7f3d0;
-  --danger: #be123c;
-  --danger-bg: #fff1f2;
-  --danger-border: #fecdd3;
-  --warning: #b45309;
-  --warning-bg: #fffbeb;
-  --warning-border: #fde68a;
-  --info: #0369a1;
-  --info-bg: #f0f9ff;
-  --info-border: #bae6fd;
-  --neutral-bg: #f1f5f9;
-  --neutral-border: #cbd5e1;
-  /* Surfaces that were hardcoded in components before dark mode existed. */
-  --nav-bg: rgba(255, 255, 255, 0.7);
-  --accent-wash: #faf5ff;                 /* soft end of the accent gradients on cards */
-  --hero-text-gradient: linear-gradient(135deg, #0f172a 0%, #6366f1 100%);
-  --overlay: rgba(15, 23, 42, 0.45);      /* modal backdrop */
-  --selection: rgba(99, 102, 241, 0.2);
+  --shadow: none;
+  --shadow-md: none;
+  --shadow-lg: 0 18px 40px -12px rgba(15, 46, 38, 0.28); /* dialogs only */
+  --focus: #0f2e26;
+  --success: #12653f;
+  --success-bg: #e0f2e6;
+  --success-border: #a5d5b8;
+  --danger: #a82817;
+  --danger-bg: #fdeae6;
+  --danger-border: #f0b7ac;
+  --warning: #7a5200;
+  --warning-bg: #fff2cc;
+  --warning-border: #f2cf73;
+  --info: #7a5200;                        /* out for delivery: moving, like the band */
+  --info-bg: #ffe08a;
+  --info-border: #ffc531;
+  --neutral-bg: #e6edec;
+  --neutral-border: #c3d0cb;
+  --overlay: rgba(15, 46, 38, 0.5);       /* modal backdrop */
+  --selection: rgba(255, 197, 49, 0.55);
+  /* The band across the top, in the colour of what it shows: marigold unless a
+     parcel's status says otherwise (see .band and data-tone). */
+  --moving: #ffc531;
+  --done: #17784d;
+  --stuck: #c2331e;
+  --waiting: #cfe2ea;
+  --band: var(--moving);
+  --on-band: #0f2e26;
   /* Password-strength ramp (components/PasswordStrength.tsx), weakest first.
      Tokenised because the light ramp's saturated reds and greens fall under
      4.5:1 on the dark card. */
-  --strength-0: #e11d48;
-  --strength-1: #f97316;
-  --strength-2: #f59e0b;
-  --strength-3: #16a34a;
-  --strength-4: #059669;
+  --strength-0: #c2331e;
+  --strength-1: #d9651b;
+  --strength-2: #e0a100;
+  --strength-3: #2f8f4e;
+  --strength-4: #17784d;
   color-scheme: light;
 }
 
 /* Dark theme. Applied when the OS prefers dark and the page hasn't opted into
    light explicitly, or when data-theme="dark" is set on <html>. Same tokens,
-   so components need no changes. */
+   so components need no changes. Keep the two copies identical. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0b1020;
-    --bg-gradient:
-      radial-gradient(circle at 12% 18%, rgba(139, 92, 246, 0.28) 0%, transparent 45%),
-      radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.22) 0%, transparent 48%),
-      radial-gradient(circle at 78% 82%, rgba(236, 72, 153, 0.18) 0%, transparent 50%),
-      radial-gradient(circle at 22% 88%, rgba(34, 197, 94, 0.14) 0%, transparent 46%),
-      linear-gradient(135deg, #0b1020 0%, #111827 50%, #0f172a 100%);
-    --bg-pattern: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='1.5' cy='1.5' r='1.4' fill='%23a5b4fc' fill-opacity='0.22'/></svg>");
-    --fg: #e5e7eb;
-    --fg-soft: #cbd5e1;
-    --muted: #94a3b8;
-    --muted-soft: #64748b;
-    --muted-on-bg: #94a3b8;
-    --accent: #818cf8;
-    --accent-hover: #a5b4fc;
-    --accent-soft: rgba(99, 102, 241, 0.18);
-    --accent-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-    --accent-gradient-hover: linear-gradient(135deg, #7c7ff5 0%, #9d6ff8 100%);
-    --border: #263244;
-    --border-strong: #334155;
-    --card: #111827;
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow: 0 2px 6px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
-    --shadow-md: 0 6px 16px -2px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 14px 32px -6px rgba(0, 0, 0, 0.6), 0 6px 12px -4px rgba(0, 0, 0, 0.45);
-    --shadow-glow: 0 0 0 4px rgba(129, 140, 248, 0.25);
-    --success: #34d399;
-    --success-bg: rgba(16, 185, 129, 0.12);
-    --success-border: rgba(52, 211, 153, 0.35);
-    --danger: #fb7185;
-    --danger-bg: rgba(244, 63, 94, 0.12);
-    --danger-border: rgba(251, 113, 133, 0.35);
-    --warning: #fbbf24;
-    --warning-bg: rgba(245, 158, 11, 0.12);
-    --warning-border: rgba(251, 191, 36, 0.35);
-    --info: #38bdf8;
-    --info-bg: rgba(14, 165, 233, 0.12);
-    --info-border: rgba(56, 189, 248, 0.35);
-    --neutral-bg: #1e293b;
-    --neutral-border: #334155;
-    --nav-bg: rgba(11, 16, 32, 0.7);
-    --accent-wash: rgba(139, 92, 246, 0.10);
-    --hero-text-gradient: linear-gradient(135deg, #f1f5f9 0%, #a5b4fc 100%);
-    --overlay: rgba(2, 6, 23, 0.7);
-    --selection: rgba(129, 140, 248, 0.3);
-    --strength-0: #fb7185;
-    --strength-1: #fb923c;
-    --strength-2: #fbbf24;
-    --strength-3: #4ade80;
-    --strength-4: #34d399;
+    --bg: #0c1613;
+    --fg: #e9f1ec;
+    --fg-soft: #cbd9d2;
+    --muted: #a3b8af;
+    --muted-soft: #728980;
+    --accent: #7fd6b1;
+    --accent-hover: #a6e6ca;
+    --accent-soft: #1b3229;
+    --go: #ffc531;
+    --on-go: #0f2e26;
+    --border: #2a3f37;
+    --border-strong: #58746a;
+    --card: #14231e;
+    --shadow: none;
+    --shadow-md: none;
+    --shadow-lg: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+    --focus: #ffc531;
+    --success: #74d6a0;
+    --success-bg: #14351f;
+    --success-border: #2f6e49;
+    --danger: #ff9b8a;
+    --danger-bg: #3b1812;
+    --danger-border: #7c3a2e;
+    --warning: #ffd166;
+    --warning-bg: #33290c;
+    --warning-border: #6e5a1f;
+    --info: #ffd166;
+    --info-bg: #4a3a0c;
+    --info-border: #8f7223;
+    --neutral-bg: #1d2f29;
+    --neutral-border: #3a5349;
+    --overlay: rgba(4, 10, 8, 0.72);
+    --selection: rgba(255, 197, 49, 0.35);
+    --moving: #f2b521;
+    --waiting: #b9d0da;
+    --strength-0: #ff9b8a;
+    --strength-1: #ffb27a;
+    --strength-2: #ffd166;
+    --strength-3: #9adf9f;
+    --strength-4: #74d6a0;
     color-scheme: dark;
-  }
+}
 }
 :root[data-theme="dark"] {
-  --bg: #0b1020;
-  --bg-gradient:
-    radial-gradient(circle at 12% 18%, rgba(139, 92, 246, 0.28) 0%, transparent 45%),
-    radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.22) 0%, transparent 48%),
-    radial-gradient(circle at 78% 82%, rgba(236, 72, 153, 0.18) 0%, transparent 50%),
-    radial-gradient(circle at 22% 88%, rgba(34, 197, 94, 0.14) 0%, transparent 46%),
-    linear-gradient(135deg, #0b1020 0%, #111827 50%, #0f172a 100%);
-  --bg-pattern: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='1.5' cy='1.5' r='1.4' fill='%23a5b4fc' fill-opacity='0.22'/></svg>");
-  --fg: #e5e7eb;
-  --fg-soft: #cbd5e1;
-  --muted: #94a3b8;
-  --muted-soft: #64748b;
-  --muted-on-bg: #94a3b8;
-  --accent: #818cf8;
-  --accent-hover: #a5b4fc;
-  --accent-soft: rgba(99, 102, 241, 0.18);
-  --accent-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-  --accent-gradient-hover: linear-gradient(135deg, #7c7ff5 0%, #9d6ff8 100%);
-  --border: #263244;
-  --border-strong: #334155;
-  --card: #111827;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow: 0 2px 6px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 6px 16px -2px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 14px 32px -6px rgba(0, 0, 0, 0.6), 0 6px 12px -4px rgba(0, 0, 0, 0.45);
-  --shadow-glow: 0 0 0 4px rgba(129, 140, 248, 0.25);
-  --success: #34d399;
-  --success-bg: rgba(16, 185, 129, 0.12);
-  --success-border: rgba(52, 211, 153, 0.35);
-  --danger: #fb7185;
-  --danger-bg: rgba(244, 63, 94, 0.12);
-  --danger-border: rgba(251, 113, 133, 0.35);
-  --warning: #fbbf24;
-  --warning-bg: rgba(245, 158, 11, 0.12);
-  --warning-border: rgba(251, 191, 36, 0.35);
-  --info: #38bdf8;
-  --info-bg: rgba(14, 165, 233, 0.12);
-  --info-border: rgba(56, 189, 248, 0.35);
-  --neutral-bg: #1e293b;
-  --neutral-border: #334155;
-  --nav-bg: rgba(11, 16, 32, 0.7);
-  --accent-wash: rgba(139, 92, 246, 0.10);
-  --hero-text-gradient: linear-gradient(135deg, #f1f5f9 0%, #a5b4fc 100%);
-  --overlay: rgba(2, 6, 23, 0.7);
-  --selection: rgba(129, 140, 248, 0.3);
-  --strength-0: #fb7185;
-  --strength-1: #fb923c;
-  --strength-2: #fbbf24;
-  --strength-3: #4ade80;
-  --strength-4: #34d399;
+  --bg: #0c1613;
+  --fg: #e9f1ec;
+  --fg-soft: #cbd9d2;
+  --muted: #a3b8af;
+  --muted-soft: #728980;
+  --accent: #7fd6b1;
+  --accent-hover: #a6e6ca;
+  --accent-soft: #1b3229;
+  --go: #ffc531;
+  --on-go: #0f2e26;
+  --border: #2a3f37;
+  --border-strong: #58746a;
+  --card: #14231e;
+  --shadow: none;
+  --shadow-md: none;
+  --shadow-lg: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+  --focus: #ffc531;
+  --success: #74d6a0;
+  --success-bg: #14351f;
+  --success-border: #2f6e49;
+  --danger: #ff9b8a;
+  --danger-bg: #3b1812;
+  --danger-border: #7c3a2e;
+  --warning: #ffd166;
+  --warning-bg: #33290c;
+  --warning-border: #6e5a1f;
+  --info: #ffd166;
+  --info-bg: #4a3a0c;
+  --info-border: #8f7223;
+  --neutral-bg: #1d2f29;
+  --neutral-border: #3a5349;
+  --overlay: rgba(4, 10, 8, 0.72);
+  --selection: rgba(255, 197, 49, 0.35);
+  --moving: #f2b521;
+  --waiting: #b9d0da;
+  --strength-0: #ff9b8a;
+  --strength-1: #ffb27a;
+  --strength-2: #ffd166;
+  --strength-3: #9adf9f;
+  --strength-4: #74d6a0;
   color-scheme: dark;
 }
 
-* { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: border-box; }
 
 html {
   margin: 0;
@@ -184,35 +155,15 @@ html {
 body {
   margin: 0;
   padding: 0;
-  /* Backdrop goes directly on body — no body::before z-index dance needed. */
-  background: var(--bg-gradient);
-  background-attachment: fixed;
+  background: var(--bg);
   color: var(--fg);
-  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font-face), "Mukta", "Noto Sans", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  line-height: 1.5;
-  letter-spacing: -0.005em;
   position: relative;
   min-height: 100vh;
-}
-
-/* Dot-grid overlay above the gradient. pointer-events disabled so it never
-   blocks clicks; sits behind app content via negative z-index. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background-image: var(--bg-pattern);
-  background-size: 28px 28px;
-  mask-image: radial-gradient(ellipse at center top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 50%, rgba(0,0,0,0.15) 100%);
-  -webkit-mask-image: radial-gradient(ellipse at center top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 50%, rgba(0,0,0,0.15) 100%);
-}
-body > * {
-  position: relative;
-  z-index: 1;
 }
 
 a {
@@ -248,10 +199,9 @@ input, select, textarea {
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-input:focus, select:focus, textarea:focus {
-  outline: none;
-  border-color: var(--accent) !important;
-  box-shadow: var(--shadow-glow);
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 code {
@@ -264,7 +214,8 @@ code {
 }
 
 h1, h2, h3 {
-  letter-spacing: -0.02em;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
 }
 
 ::selection {
@@ -349,42 +300,135 @@ h1, h2, h3 {
   }
 }
 
-/* Home page tracking form. One row on a wide screen; on a phone the carrier
-   picker and the Track button used to sit at their content width, leaving a
-   narrow picker and a small left-aligned button under a full-width input.
-   Stack all three at full width, with a rule between picker and number. */
-@media (max-width: 560px) {
-  .track-form > select,
-  .track-form > input,
-  .track-form > button {
-    flex: 1 1 100%;
-    width: 100%;
-    min-width: 0 !important;
-  }
-  .track-form > select {
-    border-bottom: 1px solid var(--border) !important;
-    border-radius: 10px 10px 0 0 !important;
-  }
-  .track-form > button {
-    padding-block: 13px !important;
-  }
+/* ---- The band and what sits under it ---------------------------------- */
+
+.wrap {
+  max-width: 1080px;
+  margin-inline: auto;
+  padding-inline: max(20px, env(safe-area-inset-left, 0px)) max(20px, env(safe-area-inset-right, 0px));
 }
 
-/* Loading placeholder blocks (see components/ResultSkeleton.tsx). */
-.skeleton {
-  display: block;
-  border-radius: 6px;
-  background: linear-gradient(90deg, var(--neutral-bg) 25%, var(--border) 50%, var(--neutral-bg) 75%);
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+/* A page showing a parcel sets the tone, and the header above it follows. The
+   band sets it for itself too, for browsers without :has(). */
+.band[data-tone="done"], :root:has(.band[data-tone="done"]) { --band: var(--done); --on-band: #ffffff; }
+.band[data-tone="stuck"], :root:has(.band[data-tone="stuck"]) { --band: var(--stuck); --on-band: #ffffff; }
+.band[data-tone="waiting"], :root:has(.band[data-tone="waiting"]) { --band: var(--waiting); }
+
+.band, .site-header {
+  background: var(--band);
+  color: var(--on-band);
+  transition: background-color 0.45s ease;
 }
-@keyframes skeleton-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+.band :focus-visible, .site-header :focus-visible { outline-color: var(--on-band); }
+.band a, .site-header a { color: inherit; }
+.band a { text-decoration: underline; text-underline-offset: 3px; }
+
+.site-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; padding-block: 16px; }
+.site-header .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 800; font-stretch: 112%; text-decoration: none; }
+.site-header nav { display: flex; align-items: center; gap: 4px 20px; font-weight: 500; }
+.site-header nav a, .site-header nav button { display: inline-flex; padding: 6px 0; text-decoration: none; background: none; border: 0; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+.site-header nav a:hover, .site-header nav button:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.ask { padding-block: clamp(22px, 5vw, 60px) clamp(30px, 5vw, 64px); display: grid; gap: clamp(18px, 2.6vw, 30px); }
+.ask h1 { margin: 0; font-size: clamp(44px, 9.2vw, 100px); font-weight: 750; font-stretch: 108%; line-height: 1.02; letter-spacing: -0.018em; }
+.ask.compact { padding-block: 10px 0; }
+.find { display: grid; gap: 12px; max-width: 780px; }
+.find-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.find-row input { flex: 1 1 170px; min-width: 0; background: #ffffff; color: #0f2e26; border: 2px solid var(--on-band); border-radius: 8px; padding: 13px 18px; font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.find-row input::placeholder { color: #56695f; font-weight: 400; }
+.find-row button { background: var(--on-band); color: var(--band); border: 0; border-radius: 8px; padding: 13px 30px; font-size: 20px; font-weight: 700; cursor: pointer; }
+/* The band colour is also the button's text colour, so fade the fill, not both. */
+.find-row button:disabled { opacity: 0.78; }
+.find-courier { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 16px; }
+.find-courier select { background: transparent; color: inherit; border: 0; border-bottom: 2px solid currentColor; border-radius: 0; padding: 3px 2px; font-weight: 600; font-size: 16px; max-width: 100%; }
+.find-courier option { background: var(--card); color: var(--fg); }
+.compact .find { max-width: 640px; }
+.compact .find-row input { font-size: 17px; padding: 8px 14px; }
+.compact .find-row button { font-size: 16px; padding: 8px 20px; }
+.hint { margin: 0; max-width: 60ch; }
+
+.answer { padding-block: clamp(22px, 4vw, 42px) 30px; }
+.answer h1, .answer h2.big { margin: 0; font-size: clamp(36px, 6.6vw, 74px); font-weight: 750; font-stretch: 108%; line-height: 1.04; letter-spacing: -0.018em; overflow-wrap: break-word; }
+.answer p { margin: 12px 0 0; font-size: 19px; max-width: 56ch; }
+
+.route { list-style: none; margin: 30px 0 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.route li { position: relative; padding: 36px 10px 0 0; font-weight: 600; font-size: 17px; line-height: 1.2; overflow-wrap: break-word; }
+.route small { display: block; font-weight: 400; font-size: 15px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.route li::before { content: ""; position: absolute; z-index: 1; left: 0; top: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--on-band); }
+.route li:not(:last-child)::after { content: ""; position: absolute; left: 8px; right: -8px; top: 12px; height: 4px; background: var(--on-band); }
+.route li[data-state="next"]::before { background: var(--band); border: 3px solid var(--on-band); }
+.route li[data-folded]::before { width: 34px; height: 8px; top: 10px; border-radius: 0; background: radial-gradient(circle, var(--on-band) 3.6px, transparent 4px) 0 0 / 11.4px 8px, var(--band); }
+.route li[data-state="here"]:not(:last-child)::after,
+.route li[data-state="next"]:not(:last-child)::after { background: repeating-linear-gradient(90deg, var(--on-band) 0 7px, transparent 7px 15px); }
+/* The parcel: a box with a strip of tape. */
+.route .box { position: absolute; z-index: 2; left: 0; top: -1px; width: 30px; height: 30px; border-radius: 5px; background: linear-gradient(90deg, var(--on-band) 38%, var(--band) 38% 62%, var(--on-band) 62%); box-shadow: 0 0 0 3px var(--band); }
+.route li[data-left] .box { left: 50%; }
+.route li[data-state="here"]:not([data-left])::before { display: none; }
+
+.under { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 48px; padding-block: 36px 64px; align-items: start; }
+.under.single { grid-template-columns: minmax(0, 640px); }
+.under h2 { margin: 0 0 14px; font-size: 24px; font-weight: 700; font-stretch: 104%; }
+.under aside { display: grid; gap: 36px; }
+
+.stops { list-style: none; margin: 0; padding: 0; }
+.stops > li { position: relative; padding: 0 0 24px 32px; }
+.stops > li::before { content: ""; position: absolute; left: 0; top: 7px; width: 13px; height: 13px; border-radius: 50%; background: var(--fg); }
+.stops > li:first-child::before { border-radius: 3px; }
+.stops > li:not(:last-child)::after { content: ""; position: absolute; left: 5px; top: 20px; bottom: -7px; width: 3px; background: var(--border); }
+.stops h3 { margin: 0; font-size: 19px; font-weight: 700; }
+.scan { display: grid; grid-template-columns: 138px minmax(0, 1fr); gap: 14px; margin-top: 5px; }
+.scan time, .scan .when { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 20px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+.couriers { padding-block: 36px 20px; }
+.couriers h2 { margin: 0; font-size: 24px; font-weight: 700; font-stretch: 104%; }
+.couriers ul { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 0 40px; }
+.couriers li { padding: 11px 0; border-top: 1px solid var(--border); }
+.couriers li a, .couriers li b { font-weight: 650; font-size: 18px; color: var(--fg); }
+.couriers li span { display: block; color: var(--muted); font-size: 15px; }
+.couriers li[data-match="no"] a, .couriers li[data-match="no"] b { color: var(--muted); font-weight: 500; }
+.couriers li[data-match="yes"] a, .couriers li[data-match="yes"] b { text-decoration: underline; text-decoration-color: var(--moving); text-decoration-thickness: 5px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
+
+.site-footer { padding-block: 28px 40px; color: var(--muted); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.site-footer a { color: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+
+.look-switch { display: inline; }
+.look-switch button { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+@media (max-width: 640px) { .wide-only { display: none; } }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.chips button { background: none; border: 2px solid currentColor; border-radius: 6px; color: inherit; font: inherit; font-weight: 600; padding: 5px 13px; cursor: pointer; }
+
+@media (max-width: 760px) {
+  /* The alert form comes right after the answer, before the history. */
+  .under { display: flex; flex-direction: column; align-items: stretch; gap: 36px; padding-block: 30px 48px; }
+  .under aside { display: contents; }
+  .under .first-on-phone { order: -1; }
+  /* Four names at most fit across a phone, so the folded middle goes (every
+     stop is listed below) and so does the time of day. */
+  .route li[data-folded], .route .clock { display: none; }
+  .route li { font-size: clamp(12px, 3.85vw, 15px); padding-right: 6px; }
+  .route small { font-size: inherit; }
+  .scan { grid-template-columns: 116px minmax(0, 1fr); gap: 10px; font-size: 15px; }
+  .answer p { font-size: 18px; }
+}
+
+/* One movement, when an answer arrives: the parcel slides to where it is. */
+@media (prefers-reduced-motion: no-preference) {
+  .route .box { animation: parcel-lands 0.55s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  @keyframes parcel-lands { from { transform: translateX(-70px); } }
+  .looking { animation: looking 1.6s ease-in-out infinite; }
+  @keyframes looking { 50% { opacity: 0.55; } }
 }
 @media (prefers-reduced-motion: reduce) {
-  .skeleton { animation: none; }
+  .band, .site-header { transition: none; }
 }
+
+/* Chat button in the site's colours; its own setting is a purple we don't use. */
+.woot-widget-bubble { background: var(--go) !important; }
 
 /* The chat button floats over the bottom-right corner. On a phone that is part
    of the text column, so leave room for the last lines to scroll clear of it. */

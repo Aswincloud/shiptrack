@@ -74,7 +74,7 @@ export function SsoButtons({ verb = "Sign in", parcel = null }: { verb?: string;
               fontWeight: 500,
               fontSize: 14,
               textDecoration: "none",
-              boxShadow: "var(--shadow-sm)",
+
               transition: "border-color 0.15s, background 0.15s",
             }}
           >

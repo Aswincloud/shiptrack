@@ -54,6 +54,12 @@ export function detectCarriers(trackingNumber: string): string[] {
   return [...all.filter((c) => c !== "shiprocket"), ...all.filter((c) => c === "shiprocket")];
 }
 
+/** The couriers a number is typical of, for a hint while it is being typed. */
+export function likelyCarriers(trackingNumber: string): string[] {
+  const id = trackingNumber.trim();
+  return CANDIDATES.filter((c) => c.id !== "shiprocket" && c.pattern.test(id)).map((c) => c.id);
+}
+
 /**
  * detectCarriers() split into rounds: ask everyone in the first round at once,
  * and go on to the next only if nobody had the shipment.

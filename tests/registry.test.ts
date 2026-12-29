@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { getCarrier, listCarriers } from "@/carriers/registry";
-import { detectCarriers, detectRounds } from "@/carriers/detect";
+import { detectCarriers, detectRounds, likelyCarriers } from "@/carriers/detect";
 import { CARRIER_IDS, CARRIER_NAMES, carrierName, isCarrierId } from "@/carriers/names";
 import { FORMAT_CARRIERS } from "@/carriers/validate";
 
@@ -155,4 +155,11 @@ describe("detectRounds", () => {
     }
     expect(detectRounds("  ")).toEqual([]);
   });
+});
+
+it("likelyCarriers names only couriers a number is typical of", () => {
+  expect(likelyCarriers("PON8334106")).toEqual(["tpc"]);
+  expect(likelyCarriers("EE123456789IN")).toEqual(["indiapost"]);
+  expect(likelyCarriers("26090201261096")).toContain("shreemaruti");
+  for (const n of ["", "P", "ST6IRVW3VPE6"]) expect(likelyCarriers(n), n).toEqual([]);
 });
