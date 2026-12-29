@@ -5,13 +5,11 @@ import { inputStyle, buttonStyle, buttonGhostStyle, intervalLabel } from "../../
 import { IntervalPicker } from "../../components/IntervalPicker";
 import type { ClientWatch } from "./types";
 import { TimeAgo } from "../../components/TimeAgo";
-import { formatEta } from "@/lib/dates";
+import { formatCarrierDate, formatEta } from "@/lib/dates";
+import { keptUntil } from "@/lib/retention";
 import { displayStatus } from "@/lib/status";
 import { toneOf } from "@/lib/journey";
 import { carrierName } from "@/carriers/names";
-
-// Delivered/returned watches are auto-removed this long after completion.
-const PURGE_GRACE_DAYS = 7;
 
 // Shared list used for both the active parcels and the collapsed "Delivered"
 // section, so the two render identically.
@@ -170,14 +168,7 @@ function WatchRow({
 
   const tone = w.status === "cancelled" || w.status === "pending" || !w.lastKnownStatus ? "waiting" : toneOf(w.lastKnownStatus);
 
-  // Days left before a completed watch is auto-removed (whole days, min 0).
-  const purgeDaysLeft =
-    w.status === "completed" && w.completedAt != null
-      ? Math.max(
-          0,
-          PURGE_GRACE_DAYS - Math.floor((Date.now() / 1000 - w.completedAt) / 86400),
-        )
-      : null;
+  const doneAt = w.status === "completed" ? w.completedAt : null;
 
   return (
     <li>
@@ -192,7 +183,7 @@ function WatchRow({
         </div>
         <div className="small">
           {isFinished
-            ? purgeDaysLeft !== null && `Leaves this list in ${purgeDaysLeft === 0 ? "less than a day" : `${purgeDaysLeft} day${purgeDaysLeft === 1 ? "" : "s"}`}`
+            ? doneAt !== null && `Finished ${formatCarrierDate(new Date(doneAt * 1000), false)}, kept until ${formatCarrierDate(keptUntil(doneAt), false)}`
             : `Alerts to ${w.email}, checked ${intervalLabel(w.pollIntervalSeconds).toLowerCase()}`}
           {!isFinished && w.lastPolledAt && <TimeAgo date={new Date(w.lastPolledAt * 1000)} prefix=" (last " suffix=")" />}
         </div>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PolicyLayout, h2Style, pStyle } from "../components/PolicyLayout";
+import { ACCOUNT_KEEP_DAYS, GUEST_KEEP_DAYS } from "@/lib/retention";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -49,6 +50,13 @@ export default function PrivacyPage() {
         counts — used to support users and prevent abuse. Admins do not see
         your password.
       </p>
+
+      <h2 style={h2Style}>How long we keep it</h2>
+      <ul>
+        <li><strong>Parcels on your account:</strong> {ACCOUNT_KEEP_DAYS} days after they are delivered or returned, so you can look back at them. Then the parcel and its scan history are deleted.</li>
+        <li><strong>Alerts asked for without an account:</strong> {GUEST_KEEP_DAYS} days after the parcel is delivered or returned, then deleted the same way.</li>
+        <li><strong>Alerts stopped before delivery:</strong> we no longer check the parcel, but the record stays until your account is deleted or you ask us to remove it.</li>
+      </ul>
 
       <h2 style={h2Style}>Deletion</h2>
       <p style={pStyle}>

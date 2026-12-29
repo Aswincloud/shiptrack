@@ -9,12 +9,10 @@ import { intervalLabel } from "../styles";
 import { IntervalPicker } from "../components/IntervalPicker";
 import type { ClientWatch } from "../dashboard/components/types";
 import { th, td, trStyle } from "../dashboard/components/tableStyles";
-import { formatEta } from "@/lib/dates";
+import { formatCarrierDate, formatEta } from "@/lib/dates";
+import { keptUntil } from "@/lib/retention";
 import { displayStatus } from "@/lib/status";
 import { carrierName } from "@/carriers/names";
-
-// Delivered/returned watches are auto-removed this long after completion.
-const PURGE_GRACE_DAYS = 7;
 
 // Shared table used for both the active list and the collapsed "Delivered"
 // section, so the two render identically.
@@ -199,14 +197,7 @@ function WatchRow({
     w.status === "cancelled" ? "cancelled" : (w.lastKnownStatus ?? w.status);
   const isFinished = w.status === "cancelled" || w.status === "completed";
 
-  // Days left before a completed watch is auto-removed (whole days, min 0).
-  const purgeDaysLeft =
-    w.status === "completed" && w.completedAt != null
-      ? Math.max(
-          0,
-          PURGE_GRACE_DAYS - Math.floor((Date.now() / 1000 - w.completedAt) / 86400),
-        )
-      : null;
+  const doneAt = w.status === "completed" ? w.completedAt : null;
 
   return (
     <tr style={trStyle}>
@@ -223,9 +214,9 @@ function WatchRow({
             expected {formatEta(w.estimatedDelivery)}
           </div>
         )}
-        {purgeDaysLeft !== null && (
+        {doneAt !== null && (
           <div style={{ color: "var(--muted)", fontSize: 11, marginTop: 3 }}>
-            auto-removes in {purgeDaysLeft === 0 ? "<1 day" : `${purgeDaysLeft} day${purgeDaysLeft === 1 ? "" : "s"}`}
+            kept until {formatCarrierDate(keptUntil(doneAt), false)}
           </div>
         )}
       </td>

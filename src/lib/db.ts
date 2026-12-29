@@ -812,32 +812,26 @@ export async function markPolled(
     .run();
 }
 
-// Permanently delete watches that completed (delivered/returned) more than
-// `graceSeconds` ago, along with their events. Returns the number removed.
+// Permanently delete watches that completed (delivered/returned) longer ago than
+// they are kept for, along with their events. A watch on an account and one
+// requested by a guest are kept for different times (see src/lib/retention.ts).
+// Returns the number removed.
 export async function purgeDeliveredWatches(
   db: D1Database,
   now: number,
-  graceSeconds: number,
+  keep: { accountSeconds: number; guestSeconds: number },
 ): Promise<number> {
-  const cutoff = now - graceSeconds;
-  const stale = await db
-    .prepare(
-      `SELECT id FROM watches
-       WHERE status = 'completed' AND completed_at IS NOT NULL AND completed_at <= ?`,
-    )
-    .bind(cutoff)
-    .all<{ id: string }>();
-  const ids = (stale.results ?? []).map((r) => r.id);
-  if (ids.length === 0) return 0;
+  const stale = `status = 'completed' AND completed_at IS NOT NULL
+         AND completed_at <= CASE WHEN user_id IS NULL THEN ? ELSE ? END`;
+  const cutoffs = [now - keep.guestSeconds, now - keep.accountSeconds];
 
   // Delete events explicitly — D1 doesn't enforce ON DELETE CASCADE unless
-  // PRAGMA foreign_keys is on, which isn't guaranteed per-connection.
-  const placeholders = ids.map(() => "?").join(",");
-  await db.prepare(`DELETE FROM events WHERE watch_id IN (${placeholders})`).bind(...ids).run();
-  const res = await db
-    .prepare(`DELETE FROM watches WHERE id IN (${placeholders})`)
-    .bind(...ids)
-    .run();
+  // PRAGMA foreign_keys is on, which isn't guaranteed per-connection. The batch
+  // is one transaction, so a watch never loses its history without going too.
+  const [, res] = await db.batch([
+    db.prepare(`DELETE FROM events WHERE watch_id IN (SELECT id FROM watches WHERE ${stale})`).bind(...cutoffs),
+    db.prepare(`DELETE FROM watches WHERE ${stale}`).bind(...cutoffs),
+  ]);
   return res.meta?.changes ?? 0;
 }
 
