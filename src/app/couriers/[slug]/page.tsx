@@ -18,7 +18,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: `/couriers/${g.slug}` },
-    openGraph: { title, description, url: `/couriers/${g.slug}`, images: ["/opengraph-image.png"] },
+    // Both set here: the root layout has its own, which would otherwise make a
+    // shared courier page look like the home page.
+    openGraph: { type: "website", title, description, url: `/couriers/${g.slug}`, images: ["/opengraph-image.png"] },
+    twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image.png"] },
   };
 }
 

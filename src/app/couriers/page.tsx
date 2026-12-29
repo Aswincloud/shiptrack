@@ -4,10 +4,16 @@ import { COURIER_GUIDES } from "@/carriers/guides";
 import { PolicyLayout, pStyle } from "@/app/components/PolicyLayout";
 import { cardStyle } from "@/app/styles";
 
+const title = "Courier tracking in India";
+const description =
+  "Track parcels from ST Courier, The Professional Couriers, Delhivery, Blue Dart, Ekart and more, see what each status means, and get free alerts.";
+
 export const metadata: Metadata = {
-  title: "Courier tracking in India",
-  description: "Track parcels from ST Courier, The Professional Couriers, Delhivery, Blue Dart, Ekart and more, see what each status means, and get free alerts.",
+  title,
+  description,
   alternates: { canonical: "/couriers" },
+  openGraph: { type: "website", title, description, url: "/couriers", images: ["/opengraph-image.png"] },
+  twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image.png"] },
 };
 
 export default function CouriersPage() {
