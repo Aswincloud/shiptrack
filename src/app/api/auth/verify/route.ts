@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getEnv } from "@/lib/env";
 import { verifyOtp } from "@aswincloud/auth/d1";
-import { createSessionCookie } from "@/lib/auth";
+import { createSessionCookie, isCrossSiteWrite } from "@/lib/auth";
 import { adoptGuestWatchesForUser } from "@/lib/db";
 import { LIMITS, RATE_LIMITED, clientIp, recordEvent, take, underLimit } from "@/lib/rate-limit";
 
@@ -23,6 +23,13 @@ export async function POST(req: NextRequest) {
   const env = getEnv();
   if (!env.DB || !env.TOKEN_SECRET) {
     return NextResponse.json({ error: "not_configured" }, { status: 503 });
+  }
+
+  // This route ends by setting a session cookie, so like login it must only
+  // answer this site's own pages: otherwise another site could sign a
+  // visitor's browser in to an account of its choosing (login CSRF).
+  if (isCrossSiteWrite(req, env.APP_URL)) {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
   const json = await req.json().catch(() => null);

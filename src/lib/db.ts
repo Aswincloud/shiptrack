@@ -820,24 +820,18 @@ export async function purgeDeliveredWatches(
   graceSeconds: number,
 ): Promise<number> {
   const cutoff = now - graceSeconds;
-  const stale = await db
-    .prepare(
-      `SELECT id FROM watches
-       WHERE status = 'completed' AND completed_at IS NOT NULL AND completed_at <= ?`,
-    )
-    .bind(cutoff)
-    .all<{ id: string }>();
-  const ids = (stale.results ?? []).map((r) => r.id);
-  if (ids.length === 0) return 0;
-
-  // Delete events explicitly — D1 doesn't enforce ON DELETE CASCADE unless
+  // Both deletes pick their rows with the same subquery rather than a list of
+  // ids read first: D1 allows 100 bound values per statement, so a backlog of
+  // more than 100 finished watches (the sweep having been down for a while)
+  // made both statements fail, on that run and on every run after it.
+  const stale = `status = 'completed' AND completed_at IS NOT NULL AND completed_at <= ?`;
+  // Events first, explicitly: D1 doesn't enforce ON DELETE CASCADE unless
   // PRAGMA foreign_keys is on, which isn't guaranteed per-connection.
-  const placeholders = ids.map(() => "?").join(",");
-  await db.prepare(`DELETE FROM events WHERE watch_id IN (${placeholders})`).bind(...ids).run();
-  const res = await db
-    .prepare(`DELETE FROM watches WHERE id IN (${placeholders})`)
-    .bind(...ids)
+  await db
+    .prepare(`DELETE FROM events WHERE watch_id IN (SELECT id FROM watches WHERE ${stale})`)
+    .bind(cutoff)
     .run();
+  const res = await db.prepare(`DELETE FROM watches WHERE ${stale}`).bind(cutoff).run();
   return res.meta?.changes ?? 0;
 }
 

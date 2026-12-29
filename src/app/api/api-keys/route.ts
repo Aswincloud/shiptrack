@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getEnv } from "@/lib/env";
 import { readSession } from "@/lib/auth";
 import { getUserById } from "@/lib/db";
-import { countActiveApiKeys, createApiKey, listApiKeys, MAX_API_KEYS_PER_USER } from "@/lib/api-keys";
+import { createApiKeyUnderCap, listApiKeys, MAX_API_KEYS_PER_USER } from "@/lib/api-keys";
 
 export const dynamic = "force-dynamic";
 
@@ -32,13 +32,15 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: "invalid_input", message: "Give the key a name (up to 60 characters)." }, { status: 400 });
   }
-  if ((await countActiveApiKeys(env.DB, user.id)) >= MAX_API_KEYS_PER_USER) {
+  // Null when the account is at its cap (checked inside the insert itself).
+  const made = await createApiKeyUnderCap(env.DB, user.id, parsed.data.name);
+  if (!made) {
     return NextResponse.json(
       { error: "key_limit_reached", message: `You can have up to ${MAX_API_KEYS_PER_USER} active keys. Revoke one to create another.` },
       { status: 409 },
     );
   }
-  const { key, summary } = await createApiKey(env.DB, user.id, parsed.data.name);
+  const { key, summary } = made;
   // The only time the clear key leaves the server.
   return NextResponse.json({ key, ...summary }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }
