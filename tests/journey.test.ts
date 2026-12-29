@@ -47,7 +47,7 @@ describe("headline never puts a parcel somewhere the scans don't", () => {
     ["in_transit", [ev("Departed facility")], "On the way"],
     ["in_transit", [ev("Network Delay, Will Impact Delivery", "Chennai")], "On the way, but running late"],
     ["in_transit", [ev("Call placed to consignee", "Chennai")], "Call placed to consignee"],
-    ["delivered", [ev("Delivered", "Pondicherry hub, TN")], "Delivered in Pondicherry"],
+    ["delivered", [{ ...ev("Delivered", "Pondicherry hub, TN"), status: "delivered" }], "Delivered in Pondicherry"],
     ["delivered", [ev("Delivered to consignee")], "Delivered"],
     ["out_for_delivery", [ev("Out for Delivery", "THIRUVANDAR KOIL, TN")], "Out for delivery in Thiruvandar Koil"],
     ["picked_up", [ev("Shipment Picked Up", "Viman Nagar")], "Picked up in Viman Nagar"],
@@ -56,6 +56,12 @@ describe("headline never puts a parcel somewhere the scans don't", () => {
     ["unknown", [ev("SHIPMENT SHORTAGE", "Chennai")], "Shipment shortage"],
     ["unknown", [], "Update received"],
   ])("%s %j", (status, events, want) => expect(headline(ship(status, events))).toBe(want));
+  it("doesn't add a place to words that already have it", async () => {
+    stubFetch([{ body: fixture("akr", "booked.json") }]);
+    const r = await getCarrier("akr")!.track("A3983104");
+    expect(headline(r)).toBe("Present at Chennai Thousand Lights");
+    expect(headline(ship("picked_up", [ev("Booked", "Chennai")]))).toBe("Booked in Chennai");
+  });
   it("doesn't carry an old place into a claim about now", () => {
     const left = ev("Departed facility", "Chennai");
     expect(headline(ship("in_transit", [left, ev("Arrived at facility")]))).toBe("On the way, last seen in Chennai");
@@ -98,6 +104,18 @@ describe("routeOf", () => {
     const s = ship("delivered", [ev("Arrived", "Pune", "10 Dec 2026 09:00"), done("Delivered", "Puducherry", "14 Dec 2026 17:45"), done("POD uploaded", "Chennai hub", "16 Dec 2026 11:00")]);
     expect(headline(s)).toBe("Delivered in Puducherry");
     expect(shortTime(routeOf(s).at(-1)!.at!, new Date("2026-12-29"))).toBe("14 Dec, 5:45 pm");
+  });
+  it("gives no delivery date when only the courier's summary says delivered", () => {
+    const s = ship("delivered", [ev("Arrived", "Chennai")]);
+    expect(headline(s)).toBe("Delivered");
+    expect(routeOf(s).at(-1)).toEqual({ name: "Delivered", at: undefined, state: "here" });
+  });
+  it("draws the parcel on the road when the latest scan names no place", () => {
+    const left = ev("Departed facility", "Chennai");
+    for (const status of ["out_for_delivery", "exception"] as const) {
+      expect(routeOf(ship(status, [left, { ...ev("Out for delivery"), status }]))[0].left, status).toBe(true);
+      expect(routeOf(ship(status, [left, { ...ev("Out for delivery", "Puducherry"), status }]))[1].left, status).toBeUndefined();
+    }
   });
   it("shows no line without a named place, and no delivery ahead on a return", () => {
     expect(routeOf(ship("in_transit", [ev("In transit")], "Chennai"))).toEqual([]);

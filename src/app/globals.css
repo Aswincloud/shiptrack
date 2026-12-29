@@ -308,10 +308,11 @@ h1, h2, h3 {
   padding-inline: max(20px, env(safe-area-inset-left, 0px)) max(20px, env(safe-area-inset-right, 0px));
 }
 
-/* A page showing a parcel sets the tone, and the header above it follows. */
-:root:has([data-tone="done"]) { --band: var(--done); --on-band: #ffffff; }
-:root:has([data-tone="stuck"]) { --band: var(--stuck); --on-band: #ffffff; }
-:root:has([data-tone="waiting"]) { --band: var(--waiting); }
+/* A page showing a parcel sets the tone, and the header above it follows. The
+   band sets it for itself too, for browsers without :has(). */
+.band[data-tone="done"], :root:has(.band[data-tone="done"]) { --band: var(--done); --on-band: #ffffff; }
+.band[data-tone="stuck"], :root:has(.band[data-tone="stuck"]) { --band: var(--stuck); --on-band: #ffffff; }
+.band[data-tone="waiting"], :root:has(.band[data-tone="waiting"]) { --band: var(--waiting); }
 
 .band, .site-header {
   background: var(--band);

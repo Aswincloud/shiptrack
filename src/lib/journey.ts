@@ -116,12 +116,12 @@ const inPlace = (place: string) => (isHub(place) ? `at the ${place}` : `in ${pla
 
 /**
  * The scan that delivered it, not paperwork added later ("POD uploaded"), which
- * keeps the delivered status. The newest scan if none says delivered.
+ * keeps the delivered status. -1 if only the courier's summary says delivered.
  */
 function deliveryIndex(events: TrackingEvent[]): number {
   let i = events.findLastIndex((e) => e.status === "delivered");
   while (i > 0 && events[i - 1].status === "delivered") i--;
-  return i < 0 ? events.length - 1 : i;
+  return i;
 }
 
 /**
@@ -156,7 +156,8 @@ export function headline(s: Shipment): string {
     case "out_for_delivery":
       return label === "Out for delivery" && place ? `Out for delivery in ${withoutHub(place)}` : label;
     case "picked_up":
-      return place ? `${label} ${inPlace(place)}` : label;
+      // Other labels are the courier's own words, often with the place in them.
+      return place && (label === "Booked" || label === "Picked up") ? `${label} ${inPlace(place)}` : label;
     case "in_transit": {
       const to = latest ? headingTo(latest) : undefined;
       if (to) return `On the way to ${isHub(to) ? `the ${to}` : to}`;
@@ -226,9 +227,10 @@ export function routeOf(s: Shipment): RouteNode[] {
   }
   last.state = "here";
   const latest = s.events[s.events.length - 1];
-  if (s.status === "in_transit" && (!scanPlace(latest) || headingTo(latest) || displayStatus(s.status, latest.description) === "Departed hub")) {
-    last.left = true;
-  }
+  // The latest scan doesn't say where: don't draw the parcel back at the last stop.
+  const somewhere = !scanPlace(latest) && (s.status === "in_transit" || s.status === "out_for_delivery" || s.status === "exception");
+  const departed = s.status === "in_transit" && (headingTo(latest) || displayStatus(s.status, latest.description) === "Departed hub");
+  if (somewhere || departed) last.left = true;
   // A return isn't heading for the recipient any more.
   if (s.status === "returned") return nodes;
 
