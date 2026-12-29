@@ -1,4 +1,4 @@
-import { FORMAT_CARRIERS, validTrackingNumber } from "./validate";
+import { COSTLY_CARRIERS, FORMAT_CARRIERS, validTrackingNumber } from "./validate";
 
 // Guess which carriers could own a tracking number from its shape alone.
 //
@@ -52,4 +52,24 @@ export function detectCarriers(trackingNumber: string): string[] {
   const all = [...likely, ...possible];
   // Shiprocket last, wherever it came from.
   return [...all.filter((c) => c !== "shiprocket"), ...all.filter((c) => c === "shiprocket")];
+}
+
+/**
+ * detectCarriers() split into rounds: ask everyone in the first round at once,
+ * and go on to the next only if nobody had the shipment.
+ *
+ * A costly carrier (each lookup is a captcha solve on the operator's own
+ * connection) goes first only when the number is typical of it and of no
+ * ordinary carrier. DTDC's format is loose, so "PON8334106" and "A3983104"
+ * pass it too, and every auto-detected TPC or AKR lookup used to cost a DTDC
+ * solve even though TPC or AKR answered. Shiprocket accepts nearly anything, so
+ * it doesn't count as a better guess.
+ */
+export function detectRounds(trackingNumber: string): string[][] {
+  const id = trackingNumber.trim();
+  const all = detectCarriers(id);
+  const typical = CANDIDATES.filter((c) => c.pattern.test(id)).map((c) => c.id);
+  const betterGuess = typical.some((c) => !COSTLY_CARRIERS.has(c) && c !== "shiprocket");
+  const wait = (c: string) => COSTLY_CARRIERS.has(c) && (betterGuess || !typical.includes(c));
+  return [all.filter((c) => !wait(c)), all.filter(wait)].filter((round) => round.length > 0);
 }

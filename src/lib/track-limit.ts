@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { validTrackingNumber } from "@/carriers/validate";
+import { COSTLY_CARRIERS, validTrackingNumber } from "@/carriers/validate";
 import { LIMITS, take } from "./rate-limit";
 
 // Carriers where one lookup costs the operator more than a fetch. DTDC goes
@@ -14,7 +14,8 @@ import { LIMITS, take } from "./rate-limit";
 //
 // The poller is not limited here: it calls the carrier directly, on its own
 // schedule and concurrency cap.
-const COSTLY_CARRIERS: ReadonlySet<string> = new Set(["dtdc", "indiapost"]);
+//
+// The list itself is COSTLY_CARRIERS in carriers/validate.ts.
 
 /**
  * Whether this visitor may make a public lookup of `carrierId` right now.
