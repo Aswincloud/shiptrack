@@ -61,7 +61,8 @@ export default async function CourierPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       {/* A plain GET form to the home page, which runs the lookup from its
-          query string. Works before (or without) any JavaScript. */}
+          query string. It needs no script here, so it works the moment the page
+          shows; the home page itself does need JavaScript. */}
       <form action="/" method="get" style={{ ...cardStyle, display: "flex", gap: 10, flexWrap: "wrap" }}>
         <input type="hidden" name="carrier" value={g.id} />
         <input
