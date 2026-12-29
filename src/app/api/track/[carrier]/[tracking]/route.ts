@@ -4,6 +4,7 @@ import { CarrierError, trackOptionsFromEnv } from "@/carriers/types";
 import { getEnv } from "@/lib/env";
 import { clientIp } from "@/lib/rate-limit";
 import { allowPublicLookup, LOOKUP_LIMITED_MESSAGE } from "@/lib/track-limit";
+import { count, lookupFailure } from "@/lib/counts";
 
 export const dynamic = "force-dynamic";
 
@@ -26,11 +27,14 @@ export async function GET(
   }
   try {
     const result = await carrier.track(tracking, trackOptionsFromEnv(env));
+    await count(env?.DB, "lookup_ok", carrier.id);
     const { raw: _raw, ...publicResult } = result;
     return NextResponse.json(publicResult, {
       headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" },
     });
   } catch (err) {
+    const failure = lookupFailure(err instanceof CarrierError ? err.code : "unknown");
+    if (failure) await count(env?.DB, failure, carrier.id);
     if (err instanceof CarrierError) {
       return NextResponse.json({ error: err.code, message: err.message }, { status: err.status });
     }

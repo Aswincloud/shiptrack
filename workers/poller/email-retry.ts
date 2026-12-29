@@ -1,6 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { getWatch } from "../../src/lib/db";
 import { EmailSendError } from "../../src/lib/email";
+import { count } from "../../src/lib/counts";
 import { emailResend } from "../../src/notifiers/email-resend";
 import type { NotificationPayload, NotifierEnv } from "../../src/notifiers/types";
 
@@ -129,6 +130,7 @@ export async function retryFailedEmails(
         unsubscribeUrl: await unsubscribeUrlFor(watch.id),
       });
       await drop(env.DB, r.id);
+      await count(env.DB, "email_sent", watch.carrier);
       sent++;
       failuresInARow = 0;
     } catch (err) {
@@ -142,6 +144,7 @@ export async function retryFailedEmails(
         console.warn("email retries paused: the mail provider is rate-limiting");
         break;
       }
+      await count(env.DB, "email_failed", watch.carrier);
       console.error(`email retry #${r.attempts + 1} failed for ${r.watch_id}:`, err instanceof Error ? err.message : err);
       if (++failuresInARow >= STOP_AFTER_FAILURES) break;
     }

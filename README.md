@@ -432,8 +432,9 @@ stopped. The scan itself is recorded once and WhatsApp is never repeated.
 Once a day, after 03:00 UTC, the poller looks up one sample parcel per courier
 and pings the tracking relay. It emails every admin when something stops
 working, again after a week if it is still broken, and once when it recovers.
-Couriers that need a captcha solve per lookup (DTDC, India Post) are only
-covered by the relay ping.
+Couriers that need a captcha solve per lookup (DTDC, India Post) are never
+looked up for this; they are reported when every real lookup since yesterday
+failed.
 
 Sample numbers live in the database, not here, because they are real parcels.
 Add or replace one with:
@@ -447,6 +448,13 @@ npx wrangler d1 execute DB --remote --command \
 Couriers drop old parcels, so a sample needs replacing now and then; the email
 says when one is no longer found. If the mail provider itself is down, the
 report can't arrive either.
+
+### Usage totals
+
+`daily_counts` holds daily totals per courier: lookups found, not found and
+failed, alerts asked for, switched on and sent. Admins see the last 30 days on
+the dashboard. There is no tracking number, account, address or visitor detail
+in it. Totals are kept for 400 days.
 
 ### Add / remove a watch (curl)
 

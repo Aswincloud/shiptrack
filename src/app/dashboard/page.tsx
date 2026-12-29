@@ -8,7 +8,9 @@ import {
   listWatchRequestsForAdmin,
   type WatchRow,
 } from "@/lib/db";
+import { countsSince } from "@/lib/counts";
 import { DashboardClient } from "./client";
+import { ACTIVITY_DAYS } from "./components/activityDays";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +28,13 @@ export default async function DashboardPage() {
 
   const watches = await listWatchesByUser(env.DB, sess.userId);
   const isAdmin = user.is_admin === 1;
-  const [adminUsers, adminWatchRequests] = isAdmin
-    ? await Promise.all([listAllUsersForAdmin(env.DB), listWatchRequestsForAdmin(env.DB)])
-    : [null, null];
+  const [adminUsers, adminWatchRequests, adminCounts] = isAdmin
+    ? await Promise.all([
+        listAllUsersForAdmin(env.DB),
+        listWatchRequestsForAdmin(env.DB),
+        countsSince(env.DB, Math.floor(Date.now() / 1000), ACTIVITY_DAYS),
+      ])
+    : [null, null, null];
 
   return (
     <DashboardClient
@@ -37,6 +43,7 @@ export default async function DashboardPage() {
       isAdmin={isAdmin}
       adminUsers={adminUsers}
       adminWatchRequests={adminWatchRequests}
+      adminCounts={adminCounts}
     />
   );
 }

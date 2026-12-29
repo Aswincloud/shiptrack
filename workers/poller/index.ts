@@ -23,6 +23,7 @@ import { whatsappMeta, shouldNotifyWhatsapp } from "../../src/notifiers/whatsapp
 import { CarrierError, trackOptionsFromEnv } from "../../src/carriers/types";
 import { clearOlderRetry, queueEmailRetry, retryFailedEmails } from "./email-retry";
 import { dailySelfCheck } from "./self-check";
+import { count, lookupFailure, purgeOldCounts } from "../../src/lib/counts";
 
 interface Env {
   DB: D1Database;
@@ -95,8 +96,10 @@ export async function processWatch(env: Env, w: WatchRow): Promise<void> {
   let result;
   try {
     result = await carrier.track(w.tracking_number, trackOptionsFromEnv(env));
+    await count(env.DB, "poll_ok", carrier.id);
   } catch (err) {
     const code = err instanceof CarrierError ? err.code : "unknown";
+    if (lookupFailure(code) === "lookup_error") await count(env.DB, "poll_error", carrier.id);
     // Bump poll_failures so listDueWatches() backs this watch off exponentially
     // (up to 24h at the 15-minute minimum) instead of re-fetching every tick.
     console.warn(
@@ -198,6 +201,7 @@ export async function processWatch(env: Env, w: WatchRow): Promise<void> {
     } catch (err) {
       console.error(`notify failed for ${w.id}, will retry:`, err instanceof Error ? err.message : err);
     }
+    await count(env.DB, sent ? "email_sent" : "email_failed", w.carrier);
     // The scan is marked as handled below either way (it is recorded, and
     // WhatsApp must not repeat), so a failed email is kept on its own list. If
     // even that can't be written this throws, before WhatsApp and before the
@@ -239,6 +243,7 @@ export async function processWatch(env: Env, w: WatchRow): Promise<void> {
           estimatedDelivery: eta ?? w.estimated_delivery,
           unsubscribeUrl,
         });
+        await count(env.DB, "whatsapp_sent", w.carrier);
       }
     } catch (err) {
       console.error(`whatsapp notify failed for ${w.id}:`, err instanceof Error ? err.message : err);
@@ -331,6 +336,10 @@ export default {
       purgeExpiredPhoneOtps(env.DB, now).catch((e) =>
         console.error("phone otp sweep failed:", e instanceof Error ? e.message : e),
       ),
+    );
+
+    ctx.waitUntil(
+      purgeOldCounts(env.DB, now).catch((e) => console.error("counts sweep failed:", e instanceof Error ? e.message : e)),
     );
 
     // Couriers and relay still working? Once a day; mails the admins if not.

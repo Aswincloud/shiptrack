@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <PolicyLayout title="Privacy Policy" subtitle="Last updated: 28 May 2026">
+    <PolicyLayout title="Privacy Policy" subtitle="Last updated: 29 December 2026">
       <p style={pStyle}>
         ShipTrack is a free, open-source shipment tracking tool. This policy
         explains what we collect and why. Source code:{" "}
@@ -23,6 +23,7 @@ export default function PrivacyPage() {
         <li><strong>Account:</strong> your email address, a salted PBKDF2 hash of your password, and the timestamp when you signed up.</li>
         <li><strong>Watches:</strong> the tracking numbers you register, an optional label, the carrier, the email address you want notified, and the polling interval you chose.</li>
         <li><strong>Event history:</strong> a record of carrier scan events for each watch so we can detect changes.</li>
+        <li><strong>Daily totals:</strong> how many lookups and alerts each courier had that day. These are plain counts with nothing about who made them or which parcel they were for.</li>
         <li><strong>OTP codes:</strong> a hash of the one-time signup code is held until you verify (max 10 minutes), then deleted.</li>
       </ul>
 

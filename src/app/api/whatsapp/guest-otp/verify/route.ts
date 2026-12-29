@@ -11,6 +11,7 @@ import {
   PHONE_OTP_MAX_ATTEMPTS,
 } from "@/lib/db";
 import { formatPhoneForDisplay } from "@/lib/whatsapp";
+import { count } from "@/lib/counts";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,7 @@ export async function POST(req: NextRequest) {
     trackingNumber: otp.tracking_number,
     label: otp.label,
   });
+  await count(env.DB, "alert_on", otp.carrier);
   console.log("whatsapp guest watch via code", { id, carrier: otp.carrier, tracking: otp.tracking_number });
   return NextResponse.json({ status: "active", id, phoneDisplay }, { status: 201 });
 }
