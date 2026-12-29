@@ -17,12 +17,21 @@ export function htmlPage(title: string, bodyHtml: string, status = 200): Respons
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${safeTitle}</title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="robots" content="noindex">
-    <style>body{font-family:system-ui;background:#0b0d10;color:#e6e8eb;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px;box-sizing:border-box}
-    .card{background:#11141a;border:1px solid #1f242b;border-radius:12px;padding:32px;max-width:480px;text-align:center}
-    h1{margin:0 0 12px;font-size:22px}a{color:#4f9eff}
-    button{font:inherit;font-weight:600;color:#fff;background:#6366f1;border:0;border-radius:10px;padding:12px 22px;cursor:pointer}
-    button:focus-visible,a:focus-visible{outline:2px solid #a5b4fc;outline-offset:2px}</style></head>
-    <body><main class="card"><h1>${safeTitle}</h1>${bodyHtml}</main></body></html>`;
+    <style>
+    /* The site's colours, copied from globals.css: these pages load nothing. */
+    :root{--page:#f4f7f3;--ink:#0f2e26;--go:#0f2e26;--on-go:#fff;--band:#ffc531}
+    @media (prefers-color-scheme:dark){:root{--page:#0c1613;--ink:#e9f1ec;--go:#ffc531;--on-go:#0f2e26;--band:#f2b521}}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 "Anek Latin","Mukta","Noto Sans",system-ui,sans-serif}
+    header{background:var(--band);color:#0f2e26;padding:18px 24px 30px}
+    header a{color:inherit;text-decoration:none;font-weight:800}
+    h1{margin:26px 0 0;font-size:clamp(30px,7vw,48px);line-height:1.08;letter-spacing:-.015em;text-wrap:balance}
+    header>*,main>*{max-width:640px;margin-left:auto;margin-right:auto}header a{display:block}
+    main{padding:22px 24px 40px}main a{color:inherit}
+    button{font:inherit;font-weight:700;color:var(--on-go);background:var(--go);border:0;border-radius:8px;padding:12px 24px;cursor:pointer}
+    code{font:inherit;font-weight:700}
+    button:focus-visible,a:focus-visible{outline:3px solid currentColor;outline-offset:3px}</style></head>
+    <body><header><a href="/">ShipTrack</a><h1>${safeTitle}</h1></header><main>${bodyHtml}</main></body></html>`;
   return new Response(html, {
     status,
     headers: {

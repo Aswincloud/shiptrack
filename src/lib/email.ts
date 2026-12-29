@@ -1,5 +1,7 @@
 import { formatEta, formatEventTime } from "./dates";
 import { displayStatus } from "./status";
+import { headline, toneOf, type Tone } from "./journey";
+import type { ShipmentStatus } from "../carriers/types";
 import { carrierName } from "../carriers/names";
 export interface EmailEnv {
   RESEND_API_KEY: string;
@@ -79,15 +81,29 @@ const APP_URL = "https://shiptrack.aswincloud.com";
 // CSS variables, or most modern CSS, so everything here is deliberately old.
 // ---------------------------------------------------------------------------
 
+// The site's colours (globals.css), written out because mail apps drop CSS
+// variables. The band is the parcel's status; see toneOf() in lib/journey.ts.
+const INK = "#0f2e26";
+const SOFT = "#4c655c";
+const LINE = "#d3ddd7";
+const PAGE = "#f4f7f3";
+const BAND: Record<Tone, { bg: string; ink: string }> = {
+  moving: { bg: "#ffc531", ink: INK },
+  done: { bg: "#17784d", ink: "#ffffff" },
+  stuck: { bg: "#c2331e", ink: "#ffffff" },
+  waiting: { bg: "#cfe2ea", ink: INK },
+};
+const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+
 interface ShellOptions {
   preheader?: string; // hidden inbox-preview text
   heading: string;
-  accent?: string; // hex for the heading accent bar
+  tone?: Tone; // colour of the band; marigold unless it says something else
   bodyHtml: string; // inner content (already escaped where needed)
 }
 
 function shell(opts: ShellOptions): string {
-  const accent = opts.accent ?? "#6366f1";
+  const { bg, ink } = BAND[opts.tone ?? "moving"];
   const preheader = opts.preheader
     ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;height:0;width:0;">${escapeHtml(
         opts.preheader,
@@ -102,57 +118,35 @@ function shell(opts: ShellOptions): string {
 <meta name="color-scheme" content="light">
 <title>${escapeHtml(opts.heading)}</title>
 </head>
-<body style="margin:0;padding:0;background:#eef1f6;-webkit-font-smoothing:antialiased;">
+<body style="margin:0;padding:0;background:${PAGE};-webkit-font-smoothing:antialiased;">
 ${preheader}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef1f6;padding:32px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${PAGE};padding:24px 12px;">
   <tr>
     <td align="center">
       <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;">
 
-        <!-- Brand header -->
+        <!-- The band: name, then the news -->
         <tr>
-          <td style="padding:0 4px 20px;">
-            <table role="presentation" cellpadding="0" cellspacing="0">
-              <tr>
-                <td style="vertical-align:middle;">
-                  <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-                    <td width="36" height="36" align="center" valign="middle"
-                        style="width:36px;height:36px;background:${accent};background-image:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:9px;color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:19px;font-weight:700;text-align:center;">S</td>
-                    <td style="padding-left:10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;font-weight:700;color:#0f172a;letter-spacing:-0.02em;">ShipTrack</td>
-                  </tr></table>
-                </td>
-              </tr>
-            </table>
+          <td bgcolor="${bg}" style="background:${bg};border-radius:10px 10px 0 0;padding:22px 32px 26px;font-family:${FONT};color:${ink};">
+            <a href="${APP_URL}" style="color:${ink};text-decoration:none;font-size:17px;font-weight:800;">ShipTrack</a>
+            <h1 style="margin:20px 0 0;font-size:32px;line-height:1.12;font-weight:800;letter-spacing:-0.015em;color:${ink};">${escapeHtml(
+              opts.heading,
+            )}</h1>
           </td>
         </tr>
 
-        <!-- Card -->
         <tr>
-          <td style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
-            <!-- accent bar -->
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-              <tr><td height="4" style="height:4px;background:${accent};background-image:linear-gradient(90deg,#6366f1,#8b5cf6,#ec4899);font-size:0;line-height:0;">&nbsp;</td></tr>
-            </table>
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-              <tr>
-                <td style="padding:32px 36px 36px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#334155;font-size:15px;line-height:1.6;">
-                  <h1 style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:700;color:#0f172a;letter-spacing:-0.02em;">${escapeHtml(
-                    opts.heading,
-                  )}</h1>
-                  ${opts.bodyHtml}
-                </td>
-              </tr>
-            </table>
+          <td style="background:#ffffff;border:1px solid ${LINE};border-top:0;border-radius:0 0 10px 10px;padding:26px 32px 30px;font-family:${FONT};color:${INK};font-size:16px;line-height:1.55;">
+            ${opts.bodyHtml}
           </td>
         </tr>
 
-        <!-- Footer -->
         <tr>
-          <td style="padding:24px 8px 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#94a3b8;text-align:center;">
-            <a href="${APP_URL}" style="color:#94a3b8;text-decoration:none;">ShipTrack</a> — free, open-source shipment tracking.<br>
-            <a href="${APP_URL}/faq" style="color:#94a3b8;text-decoration:underline;">FAQ</a> &nbsp;·&nbsp;
-            <a href="${APP_URL}/privacy" style="color:#94a3b8;text-decoration:underline;">Privacy</a> &nbsp;·&nbsp;
-            <a href="https://github.com/Aswincloud/shiptrack" style="color:#94a3b8;text-decoration:underline;">GitHub</a>
+          <td style="padding:18px 32px 8px;font-family:${FONT};font-size:13px;line-height:1.6;color:${SOFT};">
+            ShipTrack is free and open source.
+            <a href="${APP_URL}/faq" style="color:${SOFT};">FAQ</a>,
+            <a href="${APP_URL}/privacy" style="color:${SOFT};">privacy</a>,
+            <a href="https://github.com/Aswincloud/shiptrack" style="color:${SOFT};">source code</a>
           </td>
         </tr>
 
@@ -164,31 +158,10 @@ ${preheader}
 </html>`;
 }
 
-// Pill colors mirror the web app's semantic palette.
-function statusColors(status: string): { bg: string; fg: string } {
-  const s = status.toLowerCase();
-  if (s.includes("deliver") && !s.includes("undeliver") && !s.includes("out")) return { bg: "#ecfdf5", fg: "#059669" };
-  if (s.includes("out for")) return { bg: "#f0f9ff", fg: "#0284c7" };
-  if (s.includes("return") || s.includes("exception") || s.includes("undeliver") || s.includes("cancel"))
-    return { bg: "#fff1f2", fg: "#e11d48" };
-  if (s.includes("transit") || s.includes("picked") || s.includes("pickup")) return { bg: "#fffbeb", fg: "#d97706" };
-  return { bg: "#f1f5f9", fg: "#475569" };
-}
-
-// Colour from the status enum, text from the display label. Never pass the
-// label to statusColors: it matches substrings, so "Awaiting pickup" would
-// turn amber and "Delivery rescheduled" green.
-function statusPill(status: string, label: string = displayStatus(status)): string {
-  const { bg, fg } = statusColors(status);
-  return `<span style="display:inline-block;background:${bg};color:${fg};font-size:13px;font-weight:600;padding:5px 12px;border-radius:999px;">${escapeHtml(
-    label,
-  )}</span>`;
-}
-
 function button(href: string, label: string): string {
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0;"><tr>
-    <td align="center" bgcolor="#6366f1" style="background:#6366f1;background-image:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:10px;">
-      <a href="${href}" style="display:inline-block;padding:12px 26px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">${escapeHtml(
+    <td align="center" bgcolor="${INK}" style="background:${INK};border-radius:8px;">
+      <a href="${href}" style="display:inline-block;padding:12px 24px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;">${escapeHtml(
         label,
       )}</a>
     </td>
@@ -202,30 +175,20 @@ function shipmentCard(args: {
   label?: string | null;
   estimatedDelivery?: string | null;
 }): string {
-  const labelRow = args.label
-    ? `<tr><td style="padding:2px 0;color:#94a3b8;font-size:13px;">Label</td><td style="padding:2px 0;color:#0f172a;font-size:13px;font-weight:600;text-align:right;">${escapeHtml(
-        args.label,
-      )}</td></tr>`
-    : "";
-  const etaText = formatEta(args.estimatedDelivery);
-  const etaRow = etaText
-    ? `<tr><td style="padding:2px 0;color:#94a3b8;font-size:13px;">Expected delivery</td><td style="padding:2px 0;color:#0f172a;font-size:13px;font-weight:600;text-align:right;">${escapeHtml(
-        etaText,
-      )}</td></tr>`
-    : "";
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin:4px 0 8px;">
-    <tr><td style="padding:14px 18px;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-        <tr><td style="padding:2px 0;color:#94a3b8;font-size:13px;">Carrier</td><td style="padding:2px 0;color:#0f172a;font-size:13px;font-weight:600;text-align:right;">${escapeHtml(
-          carrierName(args.carrier),
-        )}</td></tr>
-        <tr><td style="padding:2px 0;color:#94a3b8;font-size:13px;">Tracking #</td><td style="padding:2px 0;color:#0f172a;font-size:13px;font-weight:600;text-align:right;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">${escapeHtml(
-          args.trackingNumber,
-        )}</td></tr>
-        ${labelRow}
-        ${etaRow}
-      </table>
-    </td></tr>
+  const eta = formatEta(args.estimatedDelivery);
+  const rows: [string, string][] = [
+    ["Courier", carrierName(args.carrier)],
+    ["Number", args.trackingNumber],
+    ...(args.label ? ([["What’s in it", args.label]] as [string, string][]) : []),
+    ...(eta ? ([["Expected by", eta]] as [string, string][]) : []),
+  ];
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px;">
+    ${rows
+      .map(
+        ([k, v]) =>
+          `<tr><td style="padding:2px 20px 2px 0;color:${SOFT};font-size:15px;vertical-align:top;">${k}</td><td style="padding:2px 0;color:${INK};font-size:15px;font-weight:600;">${escapeHtml(v)}</td></tr>`,
+      )
+      .join("")}
   </table>`;
 }
 
@@ -252,7 +215,7 @@ export function confirmEmail(args: {
       <p style="margin:0 0 16px;">You'll get an email whenever the status of this shipment changes.</p>
       ${shipmentCard({ carrier: args.carrier, trackingNumber: args.trackingNumber, label: null })}
       ${button(args.confirmUrl, "Confirm alert")}
-      <p style="margin:18px 0 0;color:#94a3b8;font-size:13px;">Didn't request this? You can safely ignore this email.</p>
+      <p style="margin:18px 0 0;color:${SOFT};font-size:13px;">Didn't request this? You can safely ignore this email.</p>
     `,
   });
   const text = `Confirm your ShipTrack alert: ${args.confirmUrl}`;
@@ -272,45 +235,41 @@ export function statusChangeEmail(args: {
   unsubscribeUrl: string;
 }): { subject: string; html: string; text: string; unsubscribeUrl: string } {
   const ref = args.label ?? args.trackingNumber;
-  // The label comes from this scan's wording ("Label created", "Arrived at
-  // hub"), so the subject says what the carrier said, not a generic stage.
-  const label = displayStatus(args.newStatus, args.description);
-  const subject = `${ref}: ${label}`;
-  const meta = [formatEventTime(args.timestamp), args.location].filter(Boolean).join(" · ");
-  const { fg } = statusColors(args.newStatus);
+  // The same one-line answer as the tracking page ("It's at the Pune hub",
+  // "Label created"), from this scan's own words and place.
+  const status = args.newStatus as ShipmentStatus;
+  const answer = headline({
+    status,
+    events: [{ status, description: args.description, location: args.location, timestamp: args.timestamp ?? "" }],
+  });
+  const subject = `${ref}: ${answer}`;
+  const meta = [formatEventTime(args.timestamp), args.location].filter(Boolean).join(", ");
   // The main button opens this shipment's public tracking page, which needs no
   // account. It used to open the dashboard, a sign-in wall for everyone who
   // asked for alerts as a guest. Both parts are format-checked ids, encoded anyway.
   const trackUrl = `${APP_URL}/track/${encodeURIComponent(args.carrier)}/${encodeURIComponent(args.trackingNumber)}`;
 
   const html = shell({
-    preheader: `${label} — ${args.description}`,
-    heading: "Shipment update",
-    accent: fg,
+    preheader: `${args.description}${meta ? `, ${meta}` : ""}`,
+    heading: answer,
+    tone: toneOf(status),
     bodyHtml: `
-      <p style="margin:0 0 14px;">${statusPill(args.newStatus, label)}${
-        args.oldStatus
-          ? `<span style="color:#94a3b8;font-size:13px;padding-left:10px;">was ${escapeHtml(displayStatus(args.oldStatus))}</span>`
-          : ""
-      }</p>
+      <p style="margin:0 0 18px;">
+        <strong>${escapeHtml(args.description)}</strong>${meta ? `<br><span style="color:${SOFT};">${escapeHtml(meta)}</span>` : ""}
+        ${args.oldStatus ? `<br><span style="color:${SOFT};">Before that: ${escapeHtml(displayStatus(args.oldStatus))}</span>` : ""}
+      </p>
       ${shipmentCard(args)}
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 4px;">
-        <tr><td style="padding:14px 18px;background:#ffffff;border-left:3px solid ${fg};background:#f8fafc;border-radius:8px;">
-          <div style="color:#0f172a;font-size:15px;font-weight:600;">${escapeHtml(args.description)}</div>
-          ${meta ? `<div style="color:#94a3b8;font-size:13px;margin-top:4px;">${escapeHtml(meta)}</div>` : ""}
-        </td></tr>
-      </table>
-      <p style="margin:22px 0 0;">${button(trackUrl, "View full tracking")}</p>
-      <p style="margin:18px 0 0;color:#94a3b8;font-size:12px;">
-        <a href="${APP_URL}/dashboard" style="color:#94a3b8;text-decoration:underline;">All your shipments</a>
-        &nbsp;·&nbsp;
-        <a href="${args.unsubscribeUrl}" style="color:#94a3b8;text-decoration:underline;">Stop alerts for this shipment</a>
+      ${button(trackUrl, "See the full journey")}
+      <p style="margin:18px 0 0;color:${SOFT};font-size:12px;">
+        <a href="${APP_URL}/dashboard" style="color:${SOFT};text-decoration:underline;">All your parcels</a>
+        &nbsp;&nbsp;
+        <a href="${args.unsubscribeUrl}" style="color:${SOFT};text-decoration:underline;">Stop alerts for this parcel</a>
       </p>
     `,
   });
   const etaLine = formatEta(args.estimatedDelivery);
   const eta = etaLine ? `\nExpected delivery: ${etaLine}` : "";
-  const text = `${label}: ${args.description}${meta ? ` (${meta})` : ""}${eta}\nTrack: ${trackUrl}\nUnsubscribe: ${args.unsubscribeUrl}`;
+  const text = `${answer}. ${args.description}${meta ? ` (${meta})` : ""}${eta}\nTrack: ${trackUrl}\nUnsubscribe: ${args.unsubscribeUrl}`;
   return { subject, html, text, unsubscribeUrl: args.unsubscribeUrl };
 }
 
@@ -326,13 +285,13 @@ export function otpEmail(args: { code: string; ttlMinutes: number }): {
     bodyHtml: `
       <p style="margin:0 0 18px;">Enter this code to finish signing up for ShipTrack:</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-        <tr><td align="center" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:22px;">
-          <span style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:38px;font-weight:700;letter-spacing:10px;color:#0f172a;">${escapeHtml(
+        <tr><td align="center" style="background:${PAGE};border:1px solid ${LINE};border-radius:12px;padding:22px;">
+          <span style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:38px;font-weight:700;letter-spacing:10px;color:${INK};">${escapeHtml(
             args.code,
           )}</span>
         </td></tr>
       </table>
-      <p style="margin:18px 0 0;color:#94a3b8;font-size:13px;">This code expires in ${args.ttlMinutes} minutes. If you didn't try to sign up, you can ignore this email.</p>
+      <p style="margin:18px 0 0;color:${SOFT};font-size:13px;">This code expires in ${args.ttlMinutes} minutes. If you didn't try to sign up, you can ignore this email.</p>
     `,
   });
   const text = `Your ShipTrack verification code: ${args.code} (expires in ${args.ttlMinutes} minutes)`;
@@ -350,19 +309,18 @@ export function watchCreatedEmail(args: {
   const ref = args.label ? `${args.label} (${args.trackingNumber})` : args.trackingNumber;
   const subject = `Now watching ${ref}`;
   const statusLine = args.currentStatus
-    ? `<p style="margin:0 0 14px;">Current status: ${statusPill(args.currentStatus)}</p>`
+    ? `<p style="margin:0 0 14px;">Right now: <strong>${escapeHtml(displayStatus(args.currentStatus))}</strong></p>`
     : "";
   const html = shell({
     preheader: "We'll email you whenever this shipment's status changes.",
     heading: "You're watching this shipment",
-    accent: "#059669",
     bodyHtml: `
       <p style="margin:0 0 14px;">Great — we'll email you whenever the status changes.</p>
       ${statusLine}
       ${shipmentCard(args)}
       ${button(`${args.appUrl}/dashboard`, "Open dashboard")}
-      <p style="margin:18px 0 0;color:#94a3b8;font-size:12px;">
-        Not what you wanted? <a href="${args.unsubscribeUrl}" style="color:#94a3b8;text-decoration:underline;">Stop watching this shipment</a>.
+      <p style="margin:18px 0 0;color:${SOFT};font-size:12px;">
+        Not what you wanted? <a href="${args.unsubscribeUrl}" style="color:${SOFT};text-decoration:underline;">Stop watching this shipment</a>.
       </p>
     `,
   });
@@ -383,11 +341,11 @@ export function watchExpiredEmail(args: {
   const html = shell({
     preheader: `No scans in ${args.days} days, so we stopped checking this shipment.`,
     heading: "We stopped watching this shipment",
-    accent: "#d97706",
+    tone: "waiting",
     bodyHtml: `
       <p style="margin:0 0 14px;">${escapeHtml(carrierName(args.carrier))} hasn't reported a single scan for this shipment in ${args.days} days, so we've stopped checking it. This usually means the tracking number was mistyped or the shipment was never booked.</p>
       ${shipmentCard(args)}
-      <p style="margin:0 0 18px;color:#94a3b8;font-size:13px;">If the parcel is real, double-check the number with the sender and add it again from your dashboard.</p>
+      <p style="margin:0 0 18px;color:${SOFT};font-size:13px;">If the parcel is real, double-check the number with the sender and add it again from your dashboard.</p>
       ${button(`${args.appUrl}/dashboard`, "Open dashboard")}
     `,
   });
@@ -415,13 +373,13 @@ export function selfCheckEmail(args: {
   ].filter(Boolean);
   const html = shell({
     heading: broken.length > 0 ? "Something stopped working" : "Working again",
-    accent: broken.length > 0 ? "#e11d48" : "#059669",
+    tone: broken.length > 0 ? "stuck" : "done",
     bodyHtml: `
       ${broken
         .map((b) => `<p style="margin:0 0 14px;"><strong>${escapeHtml(b.title)}</strong>${escapeHtml(age(b.days))}<br>${escapeHtml(b.problem)}</p>`)
         .join("")}
       ${broken.length === 0 ? `<p style="margin:0 0 14px;">${escapeHtml(fixed.join(", "))} passed today's check.</p>` : ""}
-      ${notes.map((n) => `<p style="margin:0 0 10px;color:#64748b;font-size:13px;">${escapeHtml(n)}</p>`).join("")}
+      ${notes.map((n) => `<p style="margin:0 0 10px;color:${SOFT};font-size:13px;">${escapeHtml(n)}</p>`).join("")}
     `,
   });
   const text = [...broken.map((b) => `${b.title}${age(b.days)}: ${b.problem}`), broken.length === 0 ? `Working again: ${fixed.join(", ")}.` : "", ...notes]
@@ -439,10 +397,10 @@ export function accountDeletedEmail(args: { appUrl: string }): {
   const html = shell({
     preheader: "Your account and its watches were removed.",
     heading: "Your account was deleted",
-    accent: "#e11d48",
+    tone: "waiting",
     bodyHtml: `
       <p style="margin:0 0 14px;">An administrator removed your ShipTrack account. All watches tied to it have been cancelled and no further alerts will be sent.</p>
-      <p style="margin:0 0 18px;color:#94a3b8;font-size:13px;">If you think this was a mistake, you can sign up again any time.</p>
+      <p style="margin:0 0 18px;color:${SOFT};font-size:13px;">If you think this was a mistake, you can sign up again any time.</p>
       ${button(args.appUrl, "Back to ShipTrack")}
     `,
   });
@@ -459,10 +417,10 @@ export function newSignupAdminEmail(args: {
     preheader: `${args.newUserEmail} just signed up.`,
     heading: "New user signed up",
     bodyHtml: `
-      <p style="margin:0 0 14px;"><strong style="color:#0f172a;">${escapeHtml(
+      <p style="margin:0 0 14px;"><strong style="color:${INK};">${escapeHtml(
         args.newUserEmail,
       )}</strong> just started the signup flow.</p>
-      <p style="margin:0 0 18px;color:#94a3b8;font-size:13px;">They're unverified until they enter the OTP we sent them.</p>
+      <p style="margin:0 0 18px;color:${SOFT};font-size:13px;">They're unverified until they enter the OTP we sent them.</p>
       ${button(`${args.appUrl}/dashboard`, "Open admin dashboard")}
     `,
   });
@@ -481,7 +439,7 @@ export function passwordResetEmail(args: {
     bodyHtml: `
       <p style="margin:0 0 18px;">Click below to choose a new password for your ShipTrack account.</p>
       ${button(args.resetUrl, "Reset password")}
-      <p style="margin:18px 0 0;color:#94a3b8;font-size:13px;">This link expires in ${args.ttlHours} hour${
+      <p style="margin:18px 0 0;color:${SOFT};font-size:13px;">This link expires in ${args.ttlHours} hour${
         args.ttlHours === 1 ? "" : "s"
       }. Didn't request this? You can ignore this email — your password won't change.</p>
     `,
@@ -502,7 +460,7 @@ export function emailChangedNoticeEmail(args: {
   const html = shell({
     preheader: "Your ShipTrack login email was just changed.",
     heading: "Your login email was changed",
-    accent: "#dc2626",
+    tone: "stuck",
     bodyHtml: `
       <p style="margin:0 0 14px;">The login email for your ShipTrack account was changed to <strong>${escapeHtml(
         args.newEmail,
@@ -528,13 +486,12 @@ export function emailChangeConfirmEmail(args: {
   const html = shell({
     preheader: "Confirm this address to finish changing your ShipTrack email.",
     heading: "Confirm your new email",
-    accent: "#059669",
     bodyHtml: `
       <p style="margin:0 0 14px;">Confirm that <strong>${escapeHtml(
         args.newEmail,
       )}</strong> is your new ShipTrack login email.</p>
       ${button(args.confirmUrl, "Confirm new email")}
-      <p style="margin:18px 0 0;color:#94a3b8;font-size:13px;">This link expires in ${args.ttlHours} hour${
+      <p style="margin:18px 0 0;color:${SOFT};font-size:13px;">This link expires in ${args.ttlHours} hour${
         args.ttlHours === 1 ? "" : "s"
       }. Didn't request this? You can ignore this email — your address won't change.</p>
     `,

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { buttonGhostStyle, cardStyle } from "../styles";
+import { buttonGhostStyle, buttonStyle, cardStyle } from "../styles";
 import type { ClientWatch, AdminUser, AdminWatchRequest } from "./components/types";
 import { AddWatchModal } from "./components/AddWatchModal";
 import { HistoryModal } from "./components/HistoryModal";
@@ -53,76 +53,28 @@ export function DashboardClient({
 
   return (
     <main style={{ maxWidth: 960, margin: "0 auto", padding: "48px 24px" }}>
-      <header
-        style={{
-          ...cardStyle,
-          padding: "24px 28px",
-          marginBottom: 24,
-          // --card, not a literal white: in dark mode a white gradient stop
-          // leaves --fg text unreadable on its own card. Identical in light,
-          // where --card is #ffffff.
-          background: "linear-gradient(135deg, var(--card) 0%, var(--accent-soft) 100%)",
-          borderColor: "var(--accent-soft)",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 16,
-          flexWrap: "wrap",
-        }}
-      >
+      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "end", gap: 16, flexWrap: "wrap", marginBottom: 28 }}>
         <div>
-          <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 4 }}>
-            Dashboard
-          </div>
-          <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, letterSpacing: "-0.02em" }}>
-            Welcome back
-          </h1>
-          <p style={{ color: "var(--muted)", margin: "4px 0 0", fontSize: 14 }}>{email}</p>
+          <h1 style={{ fontSize: 38, fontWeight: 750, fontStretch: "108%", lineHeight: 1.1, margin: 0 }}>My parcels</h1>
+          <p style={{ color: "var(--muted)", margin: "4px 0 0" }}>Signed in as {email}</p>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button
-            type="button"
-            onClick={() => setShowAdd(true)}
-            style={{ ...buttonGhostStyle, padding: "10px 16px", fontSize: 14, fontWeight: 600 }}
-          >
-            + Watch an AWB
-          </button>
-          <Link
-            href="/"
-            style={{
-              padding: "10px 18px",
-              borderRadius: 10,
-              background: "var(--go)",
-              color: "var(--on-go)",
-              textDecoration: "none",
-              fontSize: 14,
-              fontWeight: 600,
-              boxShadow: "var(--shadow-md)",
-            }}
-          >
-            Track a shipment
-          </Link>
-        </div>
+        <button type="button" onClick={() => setShowAdd(true)} style={buttonStyle}>
+          Add a parcel
+        </button>
       </header>
 
       <section style={{ marginBottom: 32 }}>
-        <h2 style={sectionTitle}>
-          Your watches <span style={countBadge}>{activeWatches.length}</span>
-        </h2>
         {watches.length === 0 ? (
-          <div style={{ ...cardStyle, textAlign: "center", padding: "48px 24px" }}>
-            <div style={{ fontSize: 28, marginBottom: 8 }}>📦</div>
-            <div style={{ fontWeight: 600, marginBottom: 4 }}>No watches yet</div>
-            <div style={{ color: "var(--muted)", fontSize: 14 }}>
-              <Link href="/">Track a shipment</Link> and click &ldquo;Notify me on changes&rdquo; to add one.
-            </div>
+          <div style={cardStyle}>
+            <strong style={{ fontSize: 19 }}>No parcels yet</strong>
+            <p style={{ color: "var(--muted)", margin: "4px 0 0" }}>
+              Add one here, or <Link href="/">look one up</Link> and turn on alerts. We’ll email you each time it moves.
+            </p>
           </div>
         ) : activeWatches.length === 0 ? (
-          <div style={{ ...cardStyle, textAlign: "center", padding: "32px 24px" }}>
-            <div style={{ fontWeight: 600, marginBottom: 4 }}>All caught up 🎉</div>
-            <div style={{ color: "var(--muted)", fontSize: 14 }}>
-              No active shipments. Delivered ones are below.
-            </div>
+          <div style={cardStyle}>
+            <strong style={{ fontSize: 19 }}>Nothing on the way</strong>
+            <p style={{ color: "var(--muted)", margin: "4px 0 0" }}>Parcels that have finished are below for a week.</p>
           </div>
         ) : (
           <WatchTable
@@ -154,7 +106,7 @@ export function DashboardClient({
             aria-expanded={showDone}
           >
             <span style={{ transition: "transform 0.15s", transform: showDone ? "rotate(90deg)" : "none" }}>▸</span>
-            Delivered <span style={countBadge}>{doneWatches.length}</span>
+            Finished ({doneWatches.length})
           </button>
           {showDone && (
             <div style={{ marginTop: 12 }}>
@@ -210,27 +162,8 @@ export function DashboardClient({
 }
 
 const sectionTitle: React.CSSProperties = {
-  fontSize: 13,
-  fontWeight: 600,
-  color: "var(--muted)",
-  textTransform: "uppercase",
-  letterSpacing: "0.08em",
-  margin: "0 0 12px",
-  display: "flex",
-  alignItems: "center",
-  gap: 8,
-};
-
-const countBadge: React.CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  minWidth: 20,
-  height: 20,
-  padding: "0 6px",
-  borderRadius: 999,
-  background: "var(--accent-soft)",
-  color: "var(--accent)",
-  fontSize: 11,
+  fontSize: 20,
   fontWeight: 700,
+  color: "var(--fg)",
+  margin: "0 0 12px",
 };
