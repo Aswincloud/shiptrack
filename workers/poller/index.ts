@@ -21,6 +21,8 @@ import { amazonLegacyTime } from "../../src/carriers/amazon";
 import { emailResend } from "../../src/notifiers/email-resend";
 import { whatsappMeta, shouldNotifyWhatsapp } from "../../src/notifiers/whatsapp";
 import { CarrierError, trackOptionsFromEnv } from "../../src/carriers/types";
+import { clearEmailRetry, queueEmailRetry, retryFailedEmails } from "./email-retry";
+import { dailySelfCheck } from "./self-check";
 
 interface Env {
   DB: D1Database;
@@ -58,7 +60,12 @@ async function sha256Hex(input: string): Promise<string> {
     .join("");
 }
 
-async function processWatch(env: Env, w: WatchRow): Promise<void> {
+async function unsubscribeUrlFor(env: Env, watchId: string): Promise<string> {
+  const token = await signToken(env.TOKEN_SECRET, watchId, "unsubscribe");
+  return `${env.APP_URL.replace(/\/$/, "")}/api/watches/unsubscribe?token=${encodeURIComponent(token)}`;
+}
+
+export async function processWatch(env: Env, w: WatchRow): Promise<void> {
   const carrier = getCarrier(w.carrier);
   if (!carrier) {
     // The poller is deployed separately from the web app (`npm run
@@ -170,27 +177,35 @@ async function processWatch(env: Env, w: WatchRow): Promise<void> {
     timestamp: latest.timestamp,
   });
 
-  const unsubToken = await signToken(env.TOKEN_SECRET, w.id, "unsubscribe");
-  const unsubscribeUrl = `${env.APP_URL.replace(/\/$/, "")}/api/watches/unsubscribe?token=${encodeURIComponent(unsubToken)}`;
+  const unsubscribeUrl = await unsubscribeUrlFor(env, w.id);
 
   // Email, when the watch has an address. A guest WhatsApp watch has email ''
   // (the column is NOT NULL) and nothing to mail.
   if (w.email) {
+    const alert = {
+      oldStatus: w.last_known_status,
+      newStatus: status,
+      event: latest,
+      estimatedDelivery: eta ?? w.estimated_delivery,
+    };
+    let sent = false;
     try {
       await emailResend.send(
         { RESEND_API_KEY: env.RESEND_API_KEY, RESEND_FROM: env.RESEND_FROM, APP_URL: env.APP_URL },
-        {
-          to: w.email,
-          watch: w,
-          oldStatus: w.last_known_status,
-          newStatus: status,
-          event: latest,
-          estimatedDelivery: eta ?? w.estimated_delivery,
-          unsubscribeUrl,
-        },
+        { to: w.email, watch: w, unsubscribeUrl, ...alert },
       );
+      sent = true;
     } catch (err) {
-      console.error(`notify failed for ${w.id}:`, err instanceof Error ? err.message : err);
+      console.error(`notify failed for ${w.id}, will retry:`, err instanceof Error ? err.message : err);
+    }
+    // The scan is marked as handled below either way (it is recorded, and
+    // WhatsApp must not repeat), so a failed email is kept on its own list.
+    // Trouble with that list must not stop the rest of the bookkeeping.
+    try {
+      if (sent) await clearEmailRetry(env.DB, w.id); // an older one is now out of date
+      else await queueEmailRetry(env.DB, w.id, alert, now);
+    } catch (err) {
+      console.error(`email retry bookkeeping failed for ${w.id}:`, err instanceof Error ? err.message : err);
     }
   }
 
@@ -316,6 +331,20 @@ export default {
         console.error("phone otp sweep failed:", e instanceof Error ? e.message : e),
       ),
     );
+
+    // Couriers and relay still working? Once a day; mails the admins if not.
+    ctx.waitUntil(
+      dailySelfCheck(env, now).catch((e) => console.error("self-check failed:", e instanceof Error ? e.message : e)),
+    );
+
+    // Alert emails that failed earlier, before this run's own, so an older
+    // alert for a watch can't arrive after a newer one.
+    try {
+      const n = await retryFailedEmails(env, now, (id) => unsubscribeUrlFor(env, id));
+      if (n > 0) console.log(`sent ${n} alert emails that had failed earlier`);
+    } catch (e) {
+      console.error("email retry failed:", e instanceof Error ? e.message : e);
+    }
 
     const due = await listDueWatches(env.DB, now, BATCH_SIZE);
     if (due.length === 0) return;

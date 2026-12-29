@@ -53,6 +53,9 @@ export async function sendEmail(env: EmailEnv, args: SendArgs): Promise<void> {
       text: args.text,
       headers: listUnsubscribeHeaders(args.unsubscribeUrl),
     }),
+    // A mail provider that accepts the connection and goes quiet would
+    // otherwise hold the request (or the poller's run) open indefinitely.
+    signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
@@ -381,6 +384,41 @@ export function watchExpiredEmail(args: {
     `,
   });
   const text = `We stopped watching ${carrierName(args.carrier)} ${args.trackingNumber}: no scans in ${args.days} days. If the parcel is real, check the number and add it again at ${args.appUrl}/dashboard`;
+  return { subject, html, text };
+}
+
+/** The poller's daily self-check found something broken, or working again. */
+export function selfCheckEmail(args: {
+  broken: { title: string; problem: string; days: number }[];
+  fixed: string[];
+  unchecked: string[];
+  waitingEmails: number;
+}): { subject: string; html: string; text: string } {
+  const { broken, fixed } = args;
+  const subject =
+    broken.length > 0
+      ? `ShipTrack check: ${broken.map((b) => b.title).join(", ")} not working`
+      : `ShipTrack check: ${fixed.join(", ")} working again`;
+  const age = (days: number) => (days >= 1 ? ` (for ${days} day${days === 1 ? "" : "s"})` : "");
+  const notes = [
+    fixed.length > 0 && broken.length > 0 ? `Working again: ${fixed.join(", ")}.` : "",
+    args.waitingEmails > 0 ? `${args.waitingEmails} alert email${args.waitingEmails === 1 ? " is" : "s are"} waiting to be retried.` : "",
+    args.unchecked.length > 0 ? `Not checked, because they have no sample parcel: ${args.unchecked.join(", ")}.` : "",
+  ].filter(Boolean);
+  const html = shell({
+    heading: broken.length > 0 ? "Something stopped working" : "Working again",
+    accent: broken.length > 0 ? "#e11d48" : "#059669",
+    bodyHtml: `
+      ${broken
+        .map((b) => `<p style="margin:0 0 14px;"><strong>${escapeHtml(b.title)}</strong>${escapeHtml(age(b.days))}<br>${escapeHtml(b.problem)}</p>`)
+        .join("")}
+      ${broken.length === 0 ? `<p style="margin:0 0 14px;">${escapeHtml(fixed.join(", "))} passed today's check.</p>` : ""}
+      ${notes.map((n) => `<p style="margin:0 0 10px;color:#64748b;font-size:13px;">${escapeHtml(n)}</p>`).join("")}
+    `,
+  });
+  const text = [...broken.map((b) => `${b.title}${age(b.days)}: ${b.problem}`), broken.length === 0 ? `Working again: ${fixed.join(", ")}.` : "", ...notes]
+    .filter(Boolean)
+    .join("\n\n");
   return { subject, html, text };
 }
 
