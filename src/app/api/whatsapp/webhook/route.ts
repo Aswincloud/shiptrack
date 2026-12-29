@@ -28,6 +28,7 @@ import {
   maskPhone,
 } from "@/lib/whatsapp";
 import { LIMITS, recordEvent, take, underLimit } from "@/lib/rate-limit";
+import { count } from "@/lib/counts";
 
 export const dynamic = "force-dynamic";
 
@@ -165,6 +166,7 @@ async function handleInbound(env: AppEnv, m: InboundMessage): Promise<void> {
       }
       const linked = await linkWatchPhone(env.DB, w.id, m.from);
       if (!linked) return; // lost a race with the sweep; nothing to say
+      await count(env.DB, "alert_on", w.carrier);
       console.log(`whatsapp guest watch ${w.id} (${w.carrier}/${w.tracking_number}) linked to ${maskPhone(m.from)}`);
       await reply(
         env,

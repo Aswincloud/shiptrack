@@ -4,6 +4,7 @@ import { CarrierError, trackOptionsFromEnv } from "../../src/carriers/types";
 import { COSTLY_CARRIERS } from "../../src/carriers/validate";
 import { listAdminEmails } from "../../src/lib/db";
 import { sendEmail, selfCheckEmail, type EmailEnv } from "../../src/lib/email";
+import { countsSince } from "../../src/lib/counts";
 import { take } from "../../src/lib/rate-limit";
 
 // Once a day, look up one known parcel per courier and ping the home relay,
@@ -12,8 +13,9 @@ import { take } from "../../src/lib/rate-limit";
 // tracking without turning anything red; before this, the way to find out was
 // to read the Worker logs or hear it from a user.
 //
-// Couriers behind the relay's captcha are never looked up here. The relay ping
-// covers them without costing a solve.
+// Couriers behind the relay's captcha are never looked up here, since each
+// lookup costs a solve. They are judged on the lookups people and watches made
+// anyway: several errors and not one success since yesterday.
 //
 // The one thing this can't report is the mail provider being down, since the
 // report goes out by email. It mentions alert emails left waiting once mail
@@ -33,6 +35,18 @@ const RUN_AFTER_UTC_HOUR = 3; // 8:30 in India
 const ONCE_PER_SECONDS = 23 * 60 * 60;
 const REMIND_AFTER_SECONDS = 7 * 24 * 60 * 60;
 const RELAY = "relay";
+const USAGE = "usage:";
+const USAGE_MIN_ERRORS = 3;
+
+/** Same for a captcha courier, from its real lookups. Undefined: too few to tell. */
+async function checkUsage(db: D1Database, id: string, now: number): Promise<string | null | undefined> {
+  const rows = await countsSince(db, now, 2);
+  const sum = (events: string[]) => rows.filter((r) => r.carrier === id && events.includes(r.event)).reduce((a, r) => a + r.n, 0);
+  if (sum(["lookup_ok", "poll_ok"]) > 0) return null;
+  const errors = sum(["lookup_error", "poll_error"]);
+  if (errors < USAGE_MIN_ERRORS) return undefined;
+  return `All ${errors} lookups since yesterday failed. The courier's site may have changed, or it may be refusing the relay.`;
+}
 
 /** Run the self-check if today's hasn't run yet. */
 export async function dailySelfCheck(env: SelfCheckEnv, now: number): Promise<void> {
@@ -74,10 +88,11 @@ export async function runSelfCheck(
   const db = env.DB;
   const relayUrl = env.TRACK_RELAY_URL ?? env.TPC_RELAY_URL;
   if (relayUrl) await db.prepare(`INSERT OR IGNORE INTO self_checks (name) VALUES (?)`).bind(RELAY).run();
+  for (const id of COSTLY_CARRIERS) await db.prepare(`INSERT OR IGNORE INTO self_checks (name) VALUES (?)`).bind(USAGE + id).run();
   const rows = (await db.prepare(`SELECT name, tracking_number, failing_since, last_error, notified_at FROM self_checks`).all<CheckRow>()).results ?? [];
 
   const label = (name: string) =>
-    name === RELAY ? "Home relay (TPC, DTDC, India Post)" : (getCarrier(name.replace("carrier:", ""))?.name ?? name);
+    name === RELAY ? "Home relay (TPC, DTDC, India Post)" : (getCarrier(name.replace(/^(carrier|usage):/, ""))?.name ?? name);
 
   const report: { name: string; title: string; problem: string; since: number }[] = [];
   const recovered: { name: string; title: string }[] = [];
@@ -86,10 +101,12 @@ export async function runSelfCheck(
   await Promise.all(
     rows.map(async (row) => {
       const id = row.name.replace("carrier:", "");
-      let probe: () => Promise<string | null>;
+      let probe: () => Promise<string | null | undefined>;
       if (row.name === RELAY) {
         // It was set up once (the row exists), so a missing address is a fault.
         probe = async () => (relayUrl ? checkRelay(relayUrl) : "The poller has no relay address set (TRACK_RELAY_URL or TPC_RELAY_URL).");
+      } else if (row.name.startsWith(USAGE)) {
+        probe = () => checkUsage(db, row.name.slice(USAGE.length), now);
       } else {
         if (!row.tracking_number || COSTLY_CARRIERS.has(id)) return;
         const sample = row.tracking_number;
@@ -97,7 +114,8 @@ export async function runSelfCheck(
       }
       checked.add(id);
       let problem = await probe();
-      if (problem) {
+      if (problem === undefined) return; // no evidence either way
+      if (problem && !row.name.startsWith(USAGE)) {
         // One slow answer isn't a broken courier.
         await new Promise((r) => setTimeout(r, pauseMs));
         problem = await probe();

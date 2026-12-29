@@ -8,6 +8,7 @@ import { getEnvAsync } from "@/lib/env";
 import { clientIpFromHeaders } from "@/lib/rate-limit";
 import { allowPublicLookup, LOOKUP_LIMITED_MESSAGE } from "@/lib/track-limit";
 import { displayStatus } from "@/lib/status";
+import { count, lookupFailure } from "@/lib/counts";
 import { Timeline } from "@/app/components/Timeline";
 import { ResultMeta } from "@/app/components/ResultMeta";
 import { ShareButton } from "@/app/components/ShareButton";
@@ -36,9 +37,14 @@ const lookup = cache(
       return { result: null, error: "rate_limited" };
     }
     try {
-      return { result: await carrier.track(tracking, trackOptionsFromEnv(env)), error: null };
+      const result = await carrier.track(tracking, trackOptionsFromEnv(env));
+      await count(env?.DB, "lookup_ok", carrier.id);
+      return { result, error: null };
     } catch (err) {
-      return { result: null, error: err instanceof CarrierError ? err.code : "error" };
+      const error = err instanceof CarrierError ? err.code : "error";
+      const failure = lookupFailure(error);
+      if (failure) await count(env?.DB, failure, carrier.id);
+      return { result: null, error };
     }
   },
 );

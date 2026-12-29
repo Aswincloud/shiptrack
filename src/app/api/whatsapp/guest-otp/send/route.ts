@@ -22,6 +22,7 @@ import {
 import { formatPhoneForDisplay, normalizePhone, sendOtp, whatsappOtpConfigured, WhatsAppError } from "@/lib/whatsapp";
 import { validTrackingNumber, normaliseTrackingNumber } from "@/carriers/validate";
 import { LIMITS, clientIp, take, takeAll } from "@/lib/rate-limit";
+import { count } from "@/lib/counts";
 
 export const dynamic = "force-dynamic";
 
@@ -129,5 +130,6 @@ export async function POST(req: NextRequest) {
     console.error("guest otp send failed", { error: err instanceof Error ? err.message : String(err) });
     return NextResponse.json({ error: "send_failed" }, { status: 502 });
   }
+  if (!existing) await count(env.DB, "alert_requested", carrier); // a resend isn't a new request
   return NextResponse.json({ status: "sent", requestId: id, phoneDisplay: formatPhoneForDisplay(phone), expiresAt });
 }

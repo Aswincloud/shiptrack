@@ -34,6 +34,7 @@ import { sendEmail, watchCreatedEmail, confirmEmail } from "@/lib/email";
 import { buildWaLink, formatPhoneForDisplay, linkMessageText, whatsappLinkingConfigured } from "@/lib/whatsapp";
 import { constantTimeEqualString } from "@aswincloud/auth";
 import { LIMITS, clientIp, take } from "@/lib/rate-limit";
+import { count } from "@/lib/counts";
 
 export const dynamic = "force-dynamic";
 
@@ -245,6 +246,7 @@ export async function POST(req: NextRequest) {
     for (let i = 0; i < 5 && (await linkCodeInUse(env.DB, code, now)); i++) code = generateOtp();
     const expiresAt = now + PHONE_LINK_TTL_SECONDS;
     await upsertWatchPhoneVerification(env.DB, id, code, expiresAt);
+    await count(env.DB, "alert_requested", cleanedCarrier);
     return NextResponse.json(
       {
         status: "pending_whatsapp",
@@ -312,6 +314,7 @@ export async function POST(req: NextRequest) {
       await cancelWatch(env.DB, id);
       return NextResponse.json({ error: "send_failed" }, { status: 502 });
     }
+    await count(env.DB, "alert_requested", cleanedCarrier);
     return NextResponse.json({ status: "pending_confirmation", id }, { status: 201 });
   }
 
@@ -338,6 +341,8 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  await count(env.DB, "alert_requested", cleanedCarrier);
+  await count(env.DB, "alert_on", cleanedCarrier);
   return NextResponse.json({ status: "active", id }, { status: 201 });
 }
 

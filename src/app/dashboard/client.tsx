@@ -10,6 +10,8 @@ import { HistoryModal } from "./components/HistoryModal";
 import { WatchTable } from "./components/WatchTable";
 import { AdminSection } from "./components/AdminSection";
 import { AdminWatchRequests } from "./components/AdminWatchRequests";
+import { AdminActivity } from "./components/AdminActivity";
+import type { CountRow } from "@/lib/counts";
 
 export function DashboardClient({
   email,
@@ -17,12 +19,14 @@ export function DashboardClient({
   isAdmin,
   adminUsers,
   adminWatchRequests,
+  adminCounts,
 }: {
   email: string;
   initialWatches: ClientWatch[];
   isAdmin: boolean;
   adminUsers: AdminUser[] | null;
   adminWatchRequests: AdminWatchRequest[] | null;
+  adminCounts: CountRow[] | null;
 }) {
   const router = useRouter();
   const [watches, setWatches] = useState<ClientWatch[]>(initialWatches);
@@ -169,6 +173,7 @@ export function DashboardClient({
 
       {isAdmin && (
         <section>
+          {adminCounts && <AdminActivity counts={adminCounts} />}
           {adminWatchRequests && <AdminWatchRequests initialRequests={adminWatchRequests} />}
           {adminUsers && <AdminSection initialUsers={adminUsers} currentUserId={undefined} />}
         </section>

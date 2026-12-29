@@ -6,6 +6,7 @@ import { signToken, verifyToken } from "@/lib/tokens";
 import { confirmSubject, parseConfirmSubject } from "@/lib/watch-confirm";
 import { escapeHtml, htmlPage } from "@/lib/html-page";
 import { carrierName } from "@/carriers/names";
+import { count } from "@/lib/counts";
 
 export const dynamic = "force-dynamic";
 
@@ -103,5 +104,6 @@ export async function POST(req: NextRequest) {
   const ok = await confirmWatch(db, watch.id, email);
   if (!ok) return htmlPage("Could not confirm", "<p>This watch could not be activated.</p>", 400);
 
+  await count(db, "alert_on", watch.carrier);
   return htmlPage("Alerts enabled", `<p>You'll get an email when the status of ${shipment(watch)} changes.</p>${HOME_LINK}`);
 }
