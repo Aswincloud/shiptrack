@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { getCarrier, listCarriers } from "@/carriers/registry";
-import { detectCarriers } from "@/carriers/detect";
+import { detectCarriers, detectRounds } from "@/carriers/detect";
 import { CARRIER_IDS, CARRIER_NAMES, carrierName, isCarrierId } from "@/carriers/names";
 import { FORMAT_CARRIERS } from "@/carriers/validate";
 
@@ -125,5 +125,34 @@ describe("trackOptionsFromEnv", () => {
       tpcRelayUrl: undefined,
       tpcRelaySecret: undefined,
     });
+  });
+});
+
+describe("detectRounds", () => {
+  it("doesn't spend a captcha solve on another courier's number", () => {
+    for (const [n, owner] of [["PON8334106", "tpc"], ["A3983104", "akr"], ["FMPP4307095480", "ekart"]] as const) {
+      const [first] = detectRounds(n);
+      expect(first, n).toContain(owner);
+      expect(first, n).not.toContain("dtdc");
+      expect(first, n).not.toContain("indiapost");
+    }
+    // Still asked if everyone else misses.
+    expect(detectRounds("PON8334106")[1]).toEqual(["dtdc"]);
+    expect(detectRounds("ST6IRVW3VPE6").at(-1)).toEqual(["dtdc"]);
+  });
+
+  it("asks a costly carrier straight away when the number is typical of it", () => {
+    expect(detectRounds("7X102384333")[0]).toContain("dtdc");
+    expect(detectRounds("C5000946201")[0]).toContain("dtdc");
+    expect(detectRounds("EE123456789IN")[0]).toContain("indiapost");
+  });
+
+  it("covers exactly the carriers detectCarriers() does, with no empty round", () => {
+    for (const n of ["PON8334106", "A3983104", "7X102384333", "C5000946201", "EE123456789IN", "26090201261096", "77350805803", "ST6IRVW3VPE6"]) {
+      const rounds = detectRounds(n);
+      expect(rounds.flat().sort(), n).toEqual(detectCarriers(n).sort());
+      expect(rounds.every((r) => r.length > 0)).toBe(true);
+    }
+    expect(detectRounds("  ")).toEqual([]);
   });
 });

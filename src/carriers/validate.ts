@@ -27,6 +27,13 @@ const FORMATS: Record<string, { pattern: RegExp; upper?: boolean }> = {
   tpc: { pattern: /^[A-Z0-9]{6,20}$/, upper: true },
 };
 
+/**
+ * Carriers where every single lookup makes the operator's home relay solve a
+ * captcha. Public lookups of these are capped per visitor (lib/track-limit.ts),
+ * and auto-detect doesn't ask them on a hunch (detect.ts).
+ */
+export const COSTLY_CARRIERS: ReadonlySet<string> = new Set(["dtdc", "indiapost"]);
+
 /** Every carrier with a known format, for auto-detect. */
 export const FORMAT_CARRIERS: readonly string[] = Object.keys(FORMATS);
 
