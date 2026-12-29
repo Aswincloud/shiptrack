@@ -86,7 +86,7 @@ function toIso(ms: number | undefined): string | undefined {
 
 // Ekart returns cities in capitals ("BANGALORE"); title-case them for display.
 function titleCase(s: string | undefined): string | undefined {
-  const v = s?.trim();
+  const v = typeof s === "string" ? s.trim() : "";
   if (!v) return undefined;
   return v.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
 }
@@ -121,7 +121,9 @@ function parseEvents(scans: EkartScan[] | undefined): TrackingEvent[] {
   if (!Array.isArray(scans)) return [];
   const events: TrackingEvent[] = [];
   for (const s of scans) {
-    const description = (s.statusDetails ?? "").trim();
+    // Someone else's JSON: skip an entry that isn't a scan, don't fail on it.
+    if (!s || typeof s !== "object") continue;
+    const description = (typeof s.statusDetails === "string" ? s.statusDetails : "").trim();
     if (!description) continue;
     events.push({
       timestamp: toIso(s.date) ?? "",
