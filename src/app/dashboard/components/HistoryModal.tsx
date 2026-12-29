@@ -5,6 +5,7 @@ import type { TrackingResult } from "@/carriers/types";
 import { buttonGhostStyle, cardStyle, statusPillStyle } from "../../styles";
 import { Timeline } from "../../components/Timeline";
 import { ShareButton } from "../../components/ShareButton";
+import { useScrollLock } from "../../components/useScrollLock";
 import type { ClientWatch } from "./types";
 import { displayStatus } from "@/lib/status";
 import { carrierName } from "@/carriers/names";
@@ -48,6 +49,8 @@ export function HistoryModal({ watch, onClose }: { watch: ClientWatch; onClose: 
     };
   }, [watch.carrier, watch.trackingNumber]);
 
+  useScrollLock();
+
   // Close on Escape.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -67,7 +70,6 @@ export function HistoryModal({ watch, onClose }: { watch: ClientWatch; onClose: 
         position: "fixed",
         inset: 0,
         background: "var(--overlay)",
-        backdropFilter: "blur(2px)",
         display: "flex",
         alignItems: "flex-start",
         justifyContent: "center",
@@ -98,7 +100,7 @@ export function HistoryModal({ watch, onClose }: { watch: ClientWatch; onClose: 
           <button type="button" onClick={onClose} aria-label="Close" style={{ ...buttonGhostStyle, padding: "8px 14px", fontSize: 18, lineHeight: 1 }}>×</button>
         </div>
 
-        <div style={{ padding: "12px 24px 20px", maxHeight: "60vh", overflowY: "auto" }}>
+        <div style={{ padding: "12px 24px 20px", minHeight: "min(60vh, 320px)", maxHeight: "60vh", overflowY: "auto", overscrollBehavior: "contain" }}>
           {loading && <div role="status" style={{ color: "var(--muted)", fontSize: 14, padding: "12px 0" }}>Loading tracking history…</div>}
           {error && <div role="alert" style={{ color: "var(--danger)", fontSize: 14, padding: "12px 0" }}>{error}</div>}
           {result && !loading && (
