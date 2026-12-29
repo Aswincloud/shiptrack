@@ -27,7 +27,7 @@ type Shipment = { status: ShipmentStatus; events: TrackingEvent[]; origin?: stri
 // A state code and a three-letter city code, as South Indian couriers write a
 // place ("TNPDY" is Pondicherry), alone or with a branch ("TNNMK-RS2"). KA and
 // AP can start a real town ("KARUR"), so those need three consonants after them.
-const CITY_CODE = /^(?:(?:TN|KL|TS|TG|MH|GJ|DL)[A-Z]{3}|(?:KA|AP)[^AEIOU\W\d_]{3})(?:-[A-Z0-9]{2,4})?$/;
+const CITY_CODE = /^(?:(?:TN|KL|TS|TG|MH|GJ|DL)[A-Z]{3}|(?:KA|AP)[B-DF-HJ-NP-TV-Z]{3})(?:-[A-Z0-9]{2,4})?$/;
 
 const ARROW = /\s*(?:→|-to-)\s*/i;
 
@@ -149,15 +149,15 @@ function placeNow(s: Shipment): string | undefined {
 
 /**
  * How many times it went out and came back undelivered. A courier can write
- * several scans about one failure, so another only counts once the parcel has
- * been out for delivery again.
+ * several scans about one failure, so each one needs its own out-for-delivery
+ * scan first. That also leaves out a rescheduled pickup or an early misroute.
  */
 function failedDeliveries(events: TrackingEvent[]): number {
   let failed = 0;
-  let out = true;
+  let out = false;
   for (const ev of events) {
     if (ev.status === "out_for_delivery") out = true;
-    else if (out && isFailedAttempt(ev.description)) {
+    else if (out && ev.status === "exception" && isFailedAttempt(ev.description)) {
       failed++;
       out = false;
     }

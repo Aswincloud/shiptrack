@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
-// How much of the bottom of the screen the chat button takes up.
-const STRIP = "-86% 0px 0px 0px";
+// How much of the bottom of the screen the chat button takes up, with a little
+// room above it.
+const STRIP_PX = 100;
 
 /**
  * Wraps a form the chat button must not sit on. On a phone that button floats
@@ -18,10 +19,21 @@ export function KeepChatClear({ className, children }: { className?: string; chi
     const el = ref.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
     const away = (on: boolean) => document.body.toggleAttribute("data-chat-away", on);
-    const io = new IntersectionObserver((entries) => away(entries[entries.length - 1].isIntersecting), { rootMargin: STRIP });
-    io.observe(el);
+    let io: IntersectionObserver | undefined;
+    // In pixels, redone on resize: a percentage here would be of the width.
+    const watch = () => {
+      io?.disconnect();
+      const above = Math.max(0, window.innerHeight - STRIP_PX);
+      io = new IntersectionObserver((entries) => away(entries[entries.length - 1].isIntersecting), {
+        rootMargin: `-${above}px 0px 0px 0px`,
+      });
+      io.observe(el);
+    };
+    watch();
+    window.addEventListener("resize", watch);
     return () => {
-      io.disconnect();
+      window.removeEventListener("resize", watch);
+      io?.disconnect();
       away(false);
     };
   }, []);

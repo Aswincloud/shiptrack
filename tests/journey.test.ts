@@ -20,6 +20,7 @@ describe("tidyPlace", () => {
     ["BENGALURU HSR HUB", "Bengaluru HSR hub"],
     ["MEPZ, TN", "MEPZ"],
     ["KARUR, TN", "Karur"],
+    ["KArur, TN", "KArur"],
     ["DELHI", "Delhi"],
     ["SECTOR-62", "Sector 62"],
     ["ARIYUR, TN", "Ariyur"],
@@ -93,6 +94,11 @@ describe("failed deliveries", () => {
   });
   it("counts several scans about one failure once", () => {
     expect(said(out, bad("Shipment not delivered"), bad("Consignee not available"))).toBe("Recipient unavailable");
+  });
+  it("leaves out problems from before it went out for delivery", () => {
+    const pickup = { ...ev("Pickup rescheduled", "Pune"), status: "pending" as const };
+    expect(said(pickup, out, bad("Delivery rescheduled"))).toBe("Delivery rescheduled");
+    expect(said(bad("Shipment misrouted"), out, bad("Delivery rescheduled"))).toBe("Delivery rescheduled");
   });
   it("keeps a label that says why, and forgets the count when it moves again", () => {
     expect(said(out, bad(), out, bad("Consignee refused to accept"))).toBe("Refused by recipient");
