@@ -13,6 +13,7 @@ import { ClassicTrack } from "@/app/classic/ClassicTrack";
 import { count, lookupFailure } from "@/lib/counts";
 import { ParcelAnswer } from "@/app/components/ParcelAnswer";
 import { ParcelDetails } from "@/app/components/ParcelDetails";
+import { KeepChatClear } from "@/app/components/KeepChatClear";
 import { WatchRequestForm } from "@/app/components/WatchRequestForm";
 
 export const dynamic = "force-dynamic";
@@ -125,7 +126,9 @@ export default async function PublicTrackPage({ params }: { params: Promise<Para
             yet, so offer to watch it rather than leaving a dead end. */}
         {error === "not_found" && (
           <div style={{ marginTop: 32 }}>
-            <WatchRequestForm carrier={carrierId} carrierName={carrier.name} trackingNumber={tracking} />
+            <KeepChatClear>
+              <WatchRequestForm carrier={carrierId} carrierName={carrier.name} trackingNumber={tracking} />
+            </KeepChatClear>
           </div>
         )}
       </Message>

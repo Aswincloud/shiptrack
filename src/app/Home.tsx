@@ -7,6 +7,7 @@ import { CARRIER_IDS, carrierName, isCarrierId } from "@/carriers/names";
 import { toneOf } from "@/lib/journey";
 import { LOOKUP_LIMITED_MESSAGE } from "@/lib/track-limit";
 import { CourierList } from "./components/CourierList";
+import { KeepChatClear } from "./components/KeepChatClear";
 import { NotifyForm } from "./components/NotifyForm";
 import { ParcelAnswer } from "./components/ParcelAnswer";
 import { ParcelDetails } from "./components/ParcelDetails";
@@ -361,12 +362,16 @@ export function Home() {
           <div className="wrap under single">
             {/* Not NotifyForm: this one is for a parcel the courier doesn't
                 know yet, and says so. */}
-            <WatchRequestForm key={notFound.carrier} carrier={notFound.carrier} carrierName={labelForCarrier(notFound.carrier)} trackingNumber={notFound.tracking} />
+            <KeepChatClear>
+              <WatchRequestForm key={notFound.carrier} carrier={notFound.carrier} carrierName={labelForCarrier(notFound.carrier)} trackingNumber={notFound.tracking} />
+            </KeepChatClear>
           </div>
         )}
         {unloaded && (
           <div className="wrap under single">
-            <NotifyForm carrier={unloaded.carrier} trackingNumber={unloaded.tracking} />
+            <KeepChatClear>
+              <NotifyForm carrier={unloaded.carrier} trackingNumber={unloaded.tracking} />
+            </KeepChatClear>
           </div>
         )}
         {result && (

@@ -1,6 +1,6 @@
 import type { TrackingResult } from "@/carriers/types";
 import { formatEta, parseCarrierDate } from "@/lib/dates";
-import { headline, routeOf, shortTime } from "@/lib/journey";
+import { headline, meaning, routeOf, shortTime } from "@/lib/journey";
 import { TimeAgo } from "./TimeAgo";
 
 // The answer to "where's my parcel?", for the coloured band at the top: one
@@ -15,12 +15,13 @@ export function ParcelAnswer({ result }: { result: TrackingResult }) {
   const over = result.status === "delivered" || result.status === "returned";
   const eta = over ? "" : formatEta(result.estimatedDelivery);
   const route = routeOf(result);
+  const plain = meaning(latest);
 
   return (
     <div className="wrap answer">
       <div aria-live="polite">
         <h1>{answer}</h1>
-        {(at || quote || eta) && (
+        {(at || quote || plain || eta) && (
           <p>
             {at && (
               <>
@@ -30,6 +31,7 @@ export function ParcelAnswer({ result }: { result: TrackingResult }) {
               </>
             )}
             {!at && quote && <>The courier says “{quote}”.</>}
+            {plain && <> {plain}</>}
             {eta && <> Expected by {eta}.</>}
           </p>
         )}

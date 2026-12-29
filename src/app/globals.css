@@ -455,4 +455,6 @@ h1, h2, h3 {
   body {
     padding-bottom: 72px;
   }
+  /* Over a form it would cover the button: see KeepChatClear. */
+  body[data-chat-away] .woot-widget-bubble { opacity: 0; visibility: hidden; }
 }

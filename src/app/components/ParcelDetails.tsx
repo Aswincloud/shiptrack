@@ -3,6 +3,7 @@ import type { TrackingResult } from "@/carriers/types";
 import { formatEta } from "@/lib/dates";
 import { headline, tidyPlace } from "@/lib/journey";
 import { CopyButton } from "./CopyButton";
+import { KeepChatClear } from "./KeepChatClear";
 import { ShareButton } from "./ShareButton";
 import { Timeline } from "./Timeline";
 
@@ -30,7 +31,7 @@ export function ParcelDetails({
         <p style={{ color: "var(--muted)", fontSize: 15, margin: 0 }}>Times are Indian time.</p>
       </section>
       <aside>
-        {alerts && <div className="first-on-phone">{alerts}</div>}
+        {alerts && <KeepChatClear className="first-on-phone">{alerts}</KeepChatClear>}
         <section>
           <h2>Details</h2>
           <dl className="facts">
