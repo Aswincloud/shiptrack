@@ -9,6 +9,8 @@ import {
   type WatchRow,
 } from "@/lib/db";
 import { countsSince } from "@/lib/counts";
+import { readLook } from "@/lib/look";
+import { ClassicDashboard } from "../classic/ClassicDashboard";
 import { DashboardClient } from "./client";
 import { ACTIVITY_DAYS } from "./components/activityDays";
 
@@ -36,8 +38,9 @@ export default async function DashboardPage() {
       ])
     : [null, null, null];
 
+  const Dashboard = (await readLook()) === "classic" ? ClassicDashboard : DashboardClient;
   return (
-    <DashboardClient
+    <Dashboard
       email={user.email}
       initialWatches={watches.map(serializeWatch)}
       isAdmin={isAdmin}
