@@ -416,6 +416,34 @@ Both rules live in `listDueWatches()` in `src/lib/db.ts`, which the poller
 worker bundles — so changing them needs a **poller** deploy, not just a web
 one.
 
+### When an alert email fails
+
+A status email that can't be sent is kept in `email_retries` and tried again
+with growing gaps (15 minutes up to 4 hours) for 48 hours. A newer scan for the
+same watch replaces the waiting one, and nothing is sent once the watch is
+stopped. The scan itself is recorded once and WhatsApp is never repeated.
+
+### Daily self-check
+
+Once a day, after 03:00 UTC, the poller looks up one sample parcel per courier
+and pings the tracking relay. It emails every admin when something stops
+working, again after a week if it is still broken, and once when it recovers.
+Couriers that need a captcha solve per lookup (DTDC, India Post) are only
+covered by the relay ping.
+
+Sample numbers live in the database, not here, because they are real parcels.
+Add or replace one with:
+
+```bash
+npx wrangler d1 execute DB --remote --command \
+  "INSERT INTO self_checks (name, tracking_number) VALUES ('carrier:tpc', '<NUMBER>')
+   ON CONFLICT(name) DO UPDATE SET tracking_number = excluded.tracking_number"
+```
+
+Couriers drop old parcels, so a sample needs replacing now and then; the email
+says when one is no longer found. If the mail provider itself is down, the
+report can't arrive either.
+
 ### Add / remove a watch (curl)
 
 ```bash
