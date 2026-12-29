@@ -72,7 +72,18 @@ export async function sendEmail(env: EmailEnv, args: SendArgs): Promise<void> {
   }
 }
 
-const APP_URL = "https://shiptrack.aswincloud.com";
+// Links in a message go to the site that sent it: every caller that knows its
+// APP_URL passes it down. This is only the fallback for one that doesn't.
+// It used to be the address in every status alert, so an alert from a
+// self-hosted copy sent its reader to this site's tracking page and dashboard.
+const DEFAULT_APP_URL = "https://shiptrack.aswincloud.com";
+
+/** The site's own address without a trailing slash, safe inside an href. */
+function siteUrl(appUrl: string | undefined): string {
+  const trimmed = (appUrl ?? "").trim();
+  if (!trimmed.startsWith("https://") && !trimmed.startsWith("http://")) return DEFAULT_APP_URL;
+  return escapeHtml(trimmed.endsWith("/") ? trimmed.slice(0, -1) : trimmed);
+}
 
 // ---------------------------------------------------------------------------
 // Email shell — table-based, inline-styled layout that renders consistently
@@ -95,6 +106,7 @@ const BAND: Record<Tone, { bg: string; ink: string }> = {
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 interface ShellOptions {
+  appUrl?: string; // the sending site, for the header and footer links
   preheader?: string; // hidden inbox-preview text
   heading: string;
   tone?: Tone; // colour of the band; marigold unless it says something else
@@ -103,6 +115,7 @@ interface ShellOptions {
 
 function shell(opts: ShellOptions): string {
   const { bg, ink } = BAND[opts.tone ?? "moving"];
+  const APP_URL = siteUrl(opts.appUrl);
   const preheader = opts.preheader
     ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;height:0;width:0;">${escapeHtml(
         opts.preheader,
@@ -208,6 +221,7 @@ export function confirmEmail(args: {
   // carrier's format check.
   const subject = "Confirm your ShipTrack shipment alert";
   const html = shell({
+    appUrl: args.appUrl,
     preheader: "Confirm to start receiving status alerts for this shipment.",
     heading: "Confirm your alert",
     bodyHtml: `
@@ -234,7 +248,10 @@ export function statusChangeEmail(args: {
   timestamp?: string;
   estimatedDelivery?: string | null;
   unsubscribeUrl: string;
+  /** The sending site (env.APP_URL); its tracking page and dashboard are linked. */
+  appUrl?: string;
 }): { subject: string; html: string; text: string; unsubscribeUrl: string } {
+  const APP_URL = siteUrl(args.appUrl);
   const ref = args.label ?? args.trackingNumber;
   // Without the history, just the status: this scan's place alone may not be
   // where it was delivered (a "POD uploaded" at a hub, a courier's summary).
@@ -249,6 +266,7 @@ export function statusChangeEmail(args: {
   const html = shell({
     preheader: `${args.description}${meta ? `, ${meta}` : ""}`,
     heading: answer,
+    appUrl: args.appUrl,
     tone: toneOf(args.newStatus),
     bodyHtml: `
       <p style="margin:0 0 18px;">
@@ -309,6 +327,7 @@ export function watchCreatedEmail(args: {
     ? `<p style="margin:0 0 14px;">Right now: <strong>${escapeHtml(displayStatus(args.currentStatus))}</strong></p>`
     : "";
   const html = shell({
+    appUrl: args.appUrl,
     preheader: "We'll email you whenever this shipment's status changes.",
     heading: "You're watching this shipment",
     bodyHtml: `
@@ -336,6 +355,7 @@ export function watchExpiredEmail(args: {
   const ref = args.label ? `${args.label} (${args.trackingNumber})` : args.trackingNumber;
   const subject = `Stopped watching ${ref}`;
   const html = shell({
+    appUrl: args.appUrl,
     preheader: `No scans in ${args.days} days, so we stopped checking this shipment.`,
     heading: "We stopped watching this shipment",
     tone: "waiting",
@@ -411,6 +431,7 @@ export function newSignupAdminEmail(args: {
 }): { subject: string; html: string; text: string } {
   const subject = `New ShipTrack signup: ${args.newUserEmail}`;
   const html = shell({
+    appUrl: args.appUrl,
     preheader: `${args.newUserEmail} just signed up.`,
     heading: "New user signed up",
     bodyHtml: `
@@ -455,6 +476,7 @@ export function emailChangedNoticeEmail(args: {
   const subject = "Your ShipTrack email was changed";
   const app = args.appUrl.replace(/\/$/, "");
   const html = shell({
+    appUrl: args.appUrl,
     preheader: "Your ShipTrack login email was just changed.",
     heading: "Your login email was changed",
     tone: "stuck",

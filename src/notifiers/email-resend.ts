@@ -20,6 +20,7 @@ export const emailResend: Notifier = {
       timestamp: payload.event.timestamp,
       estimatedDelivery: payload.estimatedDelivery,
       unsubscribeUrl: payload.unsubscribeUrl,
+      appUrl: env.APP_URL,
     });
     await sendEmail(
       { RESEND_API_KEY: env.RESEND_API_KEY, RESEND_FROM: env.RESEND_FROM, APP_URL: env.APP_URL },
