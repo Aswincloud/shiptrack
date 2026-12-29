@@ -99,6 +99,12 @@ export default function Home() {
   // user typed so we can offer to pre-watch it before the carrier ingests it.
   const [notFound, setNotFound] = useState<{ carrier: string; tracking: string } | null>(null);
 
+  // The lookup itself failed (courier down, our own per-visitor cap), so there
+  // is nothing to show, but alerts can still be set up: the poller looks the
+  // parcel up on its own schedule. Matters most for someone sent back here
+  // after signing in to do exactly that.
+  const [unloaded, setUnloaded] = useState<{ carrier: string; tracking: string } | null>(null);
+
   const runLookup = useCallback(async (carrierSel: string, raw: string) => {
     const cleaned = raw.trim();
     if (!cleaned) return;
@@ -107,6 +113,7 @@ export default function Home() {
     setResult(null);
     setResolvedCarrier(null);
     setNotFound(null);
+    setUnloaded(null);
 
     const targets = carrierSel === AUTO_CARRIER ? detectCarriers(cleaned) : [carrierSel];
     if (targets.length === 0) {
@@ -138,6 +145,9 @@ export default function Home() {
           // A not_found AWB is often just one the carrier hasn't scanned yet —
           // offer to watch it so the user gets alerted once it appears.
           if (f.body.error === "not_found") setNotFound({ carrier: carrierSel, tracking: cleaned });
+          else if (f.body.error === "rate_limited" || f.body.error === "upstream_error") {
+            setUnloaded({ carrier: carrierSel, tracking: cleaned });
+          }
         }
         return;
       }
@@ -381,6 +391,8 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      {unloaded && <NotifyForm carrier={unloaded.carrier} trackingNumber={unloaded.tracking} />}
 
       {result && (
         <>
