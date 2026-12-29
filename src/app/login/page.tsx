@@ -6,11 +6,14 @@ import Link from "next/link";
 import { inputStyle, buttonStyle, cardStyle, pageWrapStyle } from "../styles";
 import { SsoButtons } from "../components/SsoButtons";
 import { rememberSignupPassword } from "@/lib/signup-password";
+import { afterLoginPath, parcelFrom, withParcel } from "@/lib/after-login";
 
 function LoginInner() {
   const router = useRouter();
   const params = useSearchParams();
   const oauthError = params.get("oauth_error");
+  // The parcel they were looking at, if they came from one (see after-login.ts).
+  const parcel = parcelFrom(params);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -31,10 +34,10 @@ function LoginInner() {
         body: JSON.stringify({ email, password }),
       });
       if (res.ok) {
-        router.push("/dashboard");
+        router.push(afterLoginPath(parcel));
         // The header lives in the root layout, which a client-side navigation
         // keeps as it was rendered: without this it went on offering "Sign in /
-        // Sign up" above the dashboard until the page was reloaded.
+        // Sign up" above the next page until the page was reloaded.
         router.refresh();
         return;
       }
@@ -44,7 +47,7 @@ function LoginInner() {
           // The password just matched this unverified account; send it with the
           // code so /verify doesn't have to ask for one again.
           rememberSignupPassword(email, password);
-          router.push(`/verify?email=${encodeURIComponent(email)}`);
+          router.push(withParcel(`/verify?email=${encodeURIComponent(email)}`, parcel));
           return;
         }
       }
@@ -61,7 +64,7 @@ function LoginInner() {
     <main style={pageWrapStyle}>
       <h1 style={{ fontSize: 28, fontWeight: 700, marginBottom: 6, letterSpacing: "-0.02em" }}>Welcome back</h1>
       <p style={{ color: "var(--muted-on-bg)", margin: "0 0 28px", fontSize: 15 }}>Sign in to manage your shipment alerts.</p>
-      <SsoButtons verb="Sign in" />
+      <SsoButtons verb="Sign in" parcel={parcel} />
       <form onSubmit={handle} style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: 12 }}>
         <label style={labelStyle}>
           Email
@@ -91,7 +94,7 @@ function LoginInner() {
         {error && <div role="alert" style={{ color: "var(--danger)", fontSize: 13 }}>{error}</div>}
       </form>
       <p style={{ marginTop: 16, color: "var(--muted-on-bg)", fontSize: 14, display: "flex", justifyContent: "space-between" }}>
-        <Link href="/signup">Create account</Link>
+        <Link href={withParcel("/signup", parcel)}>Create account</Link>
         <Link href="/forgot">Forgot password?</Link>
       </p>
     </main>
