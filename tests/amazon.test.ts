@@ -26,6 +26,36 @@ describe("amazon parser", () => {
     expect(ofd?.status).toBe("out_for_delivery");
   });
 
+  // "delivered" completes the watch and emails that the parcel has arrived,
+  // so a code that only mentions delivery must not be read as one.
+  it("does not read an unfamiliar code that mentions delivery as delivered", async () => {
+    const feed = (codes: (string | null)[], summary: string) => ({
+      body: JSON.stringify({
+        progressTracker: JSON.stringify({ summary: { status: summary, metadata: { trackingStatus: { stringValue: summary } } } }),
+        eventHistory: JSON.stringify({
+          eventHistory: codes.map((eventCode, i) => (eventCode === null ? null : { eventCode, eventTime: `2026-10-0${i + 1}T10:00:00Z` })),
+        }),
+      }),
+    });
+    stubFetch([feed(["PickupDone", "OutForDelivery", "DeliveryRescheduled"], "OUT_FOR_DELIVERY")]);
+    const moved = await amazon.track("405123456789");
+    expect(moved.status).toBe("out_for_delivery");
+    expect(moved.events.map((e) => e.status)).not.toContain("delivered");
+
+    stubFetch([feed(["PickupDone", "Departed", "Lost"], "IN_TRANSIT")]);
+    expect((await amazon.track("405123456789")).status).toBe("exception");
+
+    // Real deliveries still are, whatever is around the word.
+    stubFetch([feed(["PickupDone", "OutForDelivery", "PackageDelivered"], "DELIVERED")]);
+    expect((await amazon.track("405123456789")).status).toBe("delivered");
+
+    // An entry that isn't an event is skipped, not a crash.
+    stubFetch([feed(["PickupDone", null, "Departed"], "IN_TRANSIT")]);
+    const partial = await amazon.track("405123456789");
+    expect(partial.events).toHaveLength(2);
+    expect(partial.status).toBe("in_transit");
+  });
+
   it("treats TRACKING_ID_NOT_FOUND as not_found", async () => {
     stubFetch([{ body: fixture("amazon", "notfound.json") }]);
     await expect(amazon.track("405000000000")).rejects.toMatchObject({ code: "not_found" });
