@@ -5,6 +5,7 @@ import { inputStyle, buttonStyle, buttonGhostStyle, cardStyle } from "../../styl
 import { IntervalPicker } from "../../components/IntervalPicker";
 import type { ClientWatch, CarrierOption } from "./types";
 import { useScrollLock } from "../../components/useScrollLock";
+import { useDialogFocus } from "../../components/useDialogFocus";
 
 // Quick "watch an AWB" modal — lets the owner pre-register a tracking number
 // straight from the dashboard, without first running a track on the homepage.
@@ -30,6 +31,7 @@ export function AddWatchModal({
   const [error, setError] = useState<string | null>(null);
 
   useScrollLock();
+  const dialogRef = useDialogFocus<HTMLDivElement>();
 
   useEffect(() => {
     fetch("/api/carriers")
@@ -113,11 +115,14 @@ export function AddWatchModal({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-watch-title"
       onClick={onClose}
       style={{
+        outline: "none",
         position: "fixed",
         inset: 0,
         background: "var(--overlay)",
@@ -165,7 +170,9 @@ export function AddWatchModal({
               onChange={(e) => setTracking(e.target.value)}
               placeholder="Tracking number"
               required
-              autoFocus
+              // Focused on open by useDialogFocus, which (unlike autoFocus) still
+              // knows which button opened the window and can hand focus back.
+              data-first-focus
               style={inputStyle}
             />
           </label>

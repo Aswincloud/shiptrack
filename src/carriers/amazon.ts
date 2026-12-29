@@ -65,14 +65,26 @@ function mapEventCode(code: string | undefined): ShipmentStatus {
   if (isAwaitingPickup(t)) return "pending";
   if (!t) return "unknown";
   if (t.includes("return")) return "returned";
-  if (t.includes("undeliver") || t.includes("reject") || t.includes("attempt") || t.includes("hold")) {
+  if (
+    t.includes("undeliver") ||
+    t.includes("reject") ||
+    t.includes("attempt") ||
+    t.includes("hold") ||
+    t.includes("lost") ||
+    t.includes("damage")
+  ) {
     return "exception";
   }
   // Must precede the "deliver" test: "OutForDelivery" contains "deliver", so
   // checking delivered first reports an out-for-delivery parcel as delivered —
   // a terminal status, which would complete the watch and email "delivered".
   if (t.includes("outfordelivery") || t === "ofd" || t.includes("out_for_delivery")) return "out_for_delivery";
-  if (t.includes("deliver")) return "delivered";
+  // "delivered", not "deliver": a code this list doesn't know that merely
+  // mentions delivery (a rescheduled or delayed delivery, a change to the
+  // delivery address) is not a parcel in someone's hands, and "delivered" is
+  // terminal. Such a code now falls through to "unknown", which keeps the
+  // state the parcel was already in.
+  if (t.includes("delivered")) return "delivered";
   if (t.includes("pickup") || t === "pickupdone") return "picked_up";
   if (
     t.includes("received") ||
@@ -170,7 +182,10 @@ function parseEvents(history: AmazonEvent[] | undefined): TrackingEvent[] {
   if (!Array.isArray(history)) return [];
   const events: TrackingEvent[] = [];
   for (const ev of history) {
-    const code = ev.eventCode ?? "";
+    // The feed is someone else's JSON: skip an entry that isn't an event
+    // rather than failing the whole lookup on it.
+    if (!ev || typeof ev !== "object") continue;
+    const code = typeof ev.eventCode === "string" ? ev.eventCode : "";
     const description = titleFromCode(code);
     if (!description) continue;
     events.push({
@@ -227,7 +242,7 @@ export const amazon: Carrier = {
     if (!data) throw new CarrierError("Amazon Shipping returned an unreadable response.", "upstream_error", 502);
 
     const tracker = parseNested<ProgressTracker>(data.progressTracker);
-    const errors = tracker?.errors ?? [];
+    const errors = Array.isArray(tracker?.errors) ? tracker.errors.filter((e) => e && typeof e === "object") : [];
     if (errors.some((e) => (e.errorCode ?? "").toUpperCase() === "TRACKING_ID_NOT_FOUND")) {
       throw new CarrierError("Tracking number not found", "not_found", 404);
     }

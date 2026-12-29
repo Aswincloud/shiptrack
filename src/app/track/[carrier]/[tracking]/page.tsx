@@ -8,6 +8,7 @@ import { getEnvAsync } from "@/lib/env";
 import { clientIpFromHeaders } from "@/lib/rate-limit";
 import { allowPublicLookup, LOOKUP_LIMITED_MESSAGE } from "@/lib/track-limit";
 import { headline, toneOf } from "@/lib/journey";
+import { formatEta, formatEventTime } from "@/lib/dates";
 import { readLook } from "@/lib/look";
 import { ClassicTrack } from "@/app/classic/ClassicTrack";
 import { count, lookupFailure } from "@/lib/counts";
@@ -71,10 +72,13 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
     const parts = [`${carrierName} · ${status}`];
     if (latest) {
       parts.push(
-        [latest.description, latest.location, latest.timestamp].filter(Boolean).join(" · "),
+        // The time as a person reads it ("13 Dec 2026, 2:45 pm IST"): couriers
+        // that send ISO strings put "2026-12-13T09:15:00Z" in the share preview.
+        [latest.description, latest.location, formatEventTime(latest.timestamp)].filter(Boolean).join(" · "),
       );
     }
-    if (result.estimatedDelivery) parts.push(`Expected delivery ${result.estimatedDelivery}`);
+    const eta = formatEta(result.estimatedDelivery);
+    if (eta) parts.push(`Expected delivery ${eta}`);
     description = parts.join(". ") + ".";
   }
 

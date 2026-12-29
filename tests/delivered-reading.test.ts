@@ -209,6 +209,18 @@ describe("carrier dates", () => {
     expect(parseCarrierDate("09 Octopus 2026")).toBeNull();
   });
 
+  // Rolled over, these would be shown as a real but different moment.
+  it("returns null for a date or time that doesn't exist, so the carrier's own text is shown", () => {
+    for (const raw of ["31-02-2026 10:00", "20-09-2026 25:61", "2026-13-01 10:00", "2026-02-30T10:00:00", "31 Apr 2026", "Feb 29, 2026, 9:00 AM", "00/09/2026", "20-09-2026 10:35:75"]) {
+      expect(parseCarrierDate(raw), raw).toBeNull();
+    }
+    expect(formatEta("31-02-2026")).toBe("31-02-2026");
+    // Real edge dates still parse: a leap day, the last minute of a month.
+    expect(parseCarrierDate("29-02-2028 23:59")?.toISOString()).toBe("2028-02-29T18:29:00.000Z");
+    expect(parseCarrierDate("31-12-2026 23:59:59")?.toISOString()).toBe("2026-12-31T18:29:59.000Z");
+    expect(parseCarrierDate("Dec 2, 2026, 12:03:32 AM")?.toISOString()).toBe("2026-12-01T18:33:32.000Z");
+  });
+
   it("reads fractional seconds on a zone-less timestamp", () => {
     expect(parseCarrierDate("2026-09-20 10:35:21.000")?.toISOString()).toBe("2026-09-20T05:05:21.000Z");
   });

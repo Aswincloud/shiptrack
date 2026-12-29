@@ -6,6 +6,7 @@ import { buttonGhostStyle, cardStyle, statusPillStyle } from "../../styles";
 import { Timeline } from "../../components/Timeline";
 import { ShareButton } from "../../components/ShareButton";
 import { useScrollLock } from "../../components/useScrollLock";
+import { useDialogFocus } from "../../components/useDialogFocus";
 import type { ClientWatch } from "./types";
 import { displayStatus } from "@/lib/status";
 import { carrierName } from "@/carriers/names";
@@ -50,6 +51,7 @@ export function HistoryModal({ watch, onClose }: { watch: ClientWatch; onClose: 
   }, [watch.carrier, watch.trackingNumber]);
 
   useScrollLock();
+  const dialogRef = useDialogFocus<HTMLDivElement>();
 
   // Close on Escape.
   useEffect(() => {
@@ -62,11 +64,14 @@ export function HistoryModal({ watch, onClose }: { watch: ClientWatch; onClose: 
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="history-title"
       onClick={onClose}
       style={{
+        outline: "none",
         position: "fixed",
         inset: 0,
         background: "var(--overlay)",

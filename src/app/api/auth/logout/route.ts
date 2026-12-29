@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clearSessionCookie } from "@/lib/auth";
+import { clearSessionCookie, isCrossSiteWrite } from "@/lib/auth";
+import { getEnvAsync } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
+  // Signing out changes the visitor's cookie, so only this site's own pages
+  // may ask for it; another site's form must not be able to sign people out.
+  if (isCrossSiteWrite(req, (await getEnvAsync())?.APP_URL)) {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
   // Form submissions (Content-Type: application/x-www-form-urlencoded) get a
   // redirect so the browser navigates. Fetch calls get a 204.
   const ct = req.headers.get("content-type") ?? "";

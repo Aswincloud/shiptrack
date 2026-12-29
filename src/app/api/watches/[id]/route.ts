@@ -19,6 +19,7 @@ import { sendEmail, confirmEmail } from "@/lib/email";
 import { formatPhoneForDisplay } from "@/lib/whatsapp";
 import { publicWatch } from "@/lib/watch-view";
 import { confirmSubject } from "@/lib/watch-confirm";
+import { takeWatchConfirmation, WATCH_CONFIRM_LIMITED } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -109,6 +110,17 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   const mailConfigured = !!(env.RESEND_API_KEY && env.RESEND_FROM);
   if (needsConfirmation && !mailConfigured) {
     return NextResponse.json({ error: "not_configured" }, { status: 503 });
+  }
+
+  if (needsConfirmation) {
+    // Each such edit mails a link to someone else's inbox, and the same watch
+    // can be edited again and again, so cap it before anything is changed.
+    // Only for a watch that exists and is the caller's: a wrong id answers
+    // 404 below without spending anything.
+    if (!(await getWatchForUser(env.DB, id, sess.userId))) return NextResponse.json({ error: "not_found" }, { status: 404 });
+    if (!(await takeWatchConfirmation(env.DB, sess.userId, nextEmail))) {
+      return NextResponse.json(WATCH_CONFIRM_LIMITED, { status: 429 });
+    }
   }
 
   const ok = await updateWatchForUser(env.DB, id, sess.userId, {

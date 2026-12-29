@@ -77,6 +77,30 @@ describe("delhivery parser", () => {
     expect(r.events[r.events.length - 1].description).toMatch(/Delivered/i);
   });
 
+  it("skips entries that aren't states or scans instead of failing the lookup", async () => {
+    const feed = JSON.parse(fixture("delhivery", "public_delivered.json")) as { data: { trackingStates: unknown[]; status: unknown }[] };
+    stubFetch([{ body: JSON.stringify(feed) }]);
+    const clean = await delhivery.track("12345678901234");
+
+    feed.data[0].trackingStates.unshift(null, { scans: [null, "oops"] }, { scans: "none" });
+    stubFetch([{ body: JSON.stringify(feed) }]);
+    const r = await delhivery.track("12345678901234");
+    expect(r.status).toBe("delivered");
+    expect(r.events).toEqual(clean.events);
+
+    // A summary whose fields aren't text is no status, not a crash.
+    feed.data[0].status = { statusType: 5, status: 5, statusDateTime: "2026-10-07T12:15:00" };
+    stubFetch([{ body: JSON.stringify(feed) }]);
+    const odd = await delhivery.track("12345678901234");
+    expect(odd.events.length).toBeGreaterThan(0);
+    expect(odd.events.every((e) => typeof e.description === "string")).toBe(true);
+  });
+
+  it("reports a reply whose data isn't a list as unreadable", async () => {
+    stubFetch([{ body: JSON.stringify({ data: "oops" }) }]);
+    await expect(delhivery.track("12345678901234")).rejects.toMatchObject({ code: "upstream_error" });
+  });
+
   it("treats an empty data array as not_found", async () => {
     stubFetch([{ body: fixture("delhivery", "public_notfound.json") }]);
     await expect(delhivery.track("0000000000000")).rejects.toMatchObject({ code: "not_found" });
