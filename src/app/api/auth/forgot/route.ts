@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getEnv } from "@/lib/env";
+import { getEnv, getWaitUntil } from "@/lib/env";
 import { requestPasswordReset } from "@aswincloud/auth/d1";
 import { makeSendEmail } from "@/lib/authpkg";
 import { passwordResetEmail } from "@/lib/email";
@@ -37,6 +37,10 @@ export async function POST(req: NextRequest) {
       appUrl: env.APP_URL,
       resetPath: "/reset",
       renderReset: ({ resetUrl }) => passwordResetEmail({ resetUrl, ttlHours: 1 }),
+      // Send after answering. Awaited, the send made the reply slower for a
+      // registered address than for an unknown one, which told a caller
+      // which addresses have accounts despite the identical reply.
+      waitUntil: getWaitUntil(),
     });
   }
 
