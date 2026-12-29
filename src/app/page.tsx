@@ -443,6 +443,8 @@ export default function Home() {
 
       <footer style={{ marginTop: 64, textAlign: "center", color: "var(--muted-on-bg)", fontSize: 13 }}>
         <div style={{ display: "flex", justifyContent: "center", gap: 14, flexWrap: "wrap", marginBottom: 10 }}>
+          <Link href="/couriers" style={{ color: "var(--muted-on-bg)" }}>Couriers</Link>
+          <span style={{ color: "var(--muted-on-bg)" }}>·</span>
           <Link href="/faq" style={{ color: "var(--muted-on-bg)" }}>FAQ</Link>
           <span style={{ color: "var(--muted-on-bg)" }}>·</span>
           <Link href="/privacy" style={{ color: "var(--muted-on-bg)" }}>Privacy</Link>

@@ -319,6 +319,10 @@ anything shorter or containing letters, which this carrier reports as
 
 That's it — the API route and UI pick it up automatically.
 
+To give the courier its own page (`/couriers/<slug>`, also added to the
+sitemap), add an entry to `src/carriers/guides.ts`. Couriers whose lookups cost
+a captcha solve are left out on purpose.
+
 ## Alerts
 
 Anyone can paste a tracking number and see the current status without an
