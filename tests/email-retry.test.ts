@@ -28,7 +28,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW * 1000, toFake: ["Date"] });
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubGlobal("fetch", async (url: string | URL, init?: RequestInit) => {
-    if (String(url).includes("api.resend.com")) {
+    if (new URL(url).hostname === "api.resend.com") {
       if (!mailUp) return new Response("down", { status: 503 });
       mails.push(JSON.parse(String(init?.body)));
       return Response.json({ id: "1" });

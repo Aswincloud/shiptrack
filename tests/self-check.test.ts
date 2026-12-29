@@ -28,7 +28,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (u: string | URL, init?: RequestInit) => {
     const url = String(u);
     urls.push(url);
-    if (url.includes("api.resend.com")) {
+    if (new URL(url).hostname === "api.resend.com") {
       if (!mailUp) return new Response("down", { status: 500 });
       mails.push(JSON.parse(String(init?.body)));
       return Response.json({ id: "1" });
