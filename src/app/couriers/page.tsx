@@ -31,7 +31,7 @@ export default function CouriersPage() {
           </li>
         ))}
       </ul>
-      <p style={{ ...pStyle, marginTop: 24, color: "var(--muted-on-bg)" }}>
+      <p style={{ ...pStyle, marginTop: 24, color: "var(--muted)" }}>
         DTDC and India Post can be tracked from the <Link href="/">home page</Link>.
       </p>
     </PolicyLayout>

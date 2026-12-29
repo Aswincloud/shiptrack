@@ -63,7 +63,7 @@ function LoginInner() {
   return (
     <main style={pageWrapStyle}>
       <h1 style={{ fontSize: 28, fontWeight: 700, marginBottom: 6, letterSpacing: "-0.02em" }}>Welcome back</h1>
-      <p style={{ color: "var(--muted-on-bg)", margin: "0 0 28px", fontSize: 15 }}>Sign in to manage your shipment alerts.</p>
+      <p style={{ color: "var(--muted)", margin: "0 0 28px", fontSize: 15 }}>Sign in to manage your shipment alerts.</p>
       <SsoButtons verb="Sign in" parcel={parcel} />
       <form onSubmit={handle} style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: 12 }}>
         <label style={labelStyle}>
@@ -93,7 +93,7 @@ function LoginInner() {
         </button>
         {error && <div role="alert" style={{ color: "var(--danger)", fontSize: 13 }}>{error}</div>}
       </form>
-      <p style={{ marginTop: 16, color: "var(--muted-on-bg)", fontSize: 14, display: "flex", justifyContent: "space-between" }}>
+      <p style={{ marginTop: 16, color: "var(--muted)", fontSize: 14, display: "flex", justifyContent: "space-between" }}>
         <Link href={withParcel("/signup", parcel)}>Create account</Link>
         <Link href="/forgot">Forgot password?</Link>
       </p>

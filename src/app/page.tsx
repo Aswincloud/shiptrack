@@ -1,31 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import type { TrackingResult } from "@/carriers/types";
-import { AUTO_CARRIER, detectRounds } from "@/carriers/detect";
+import { AUTO_CARRIER, detectRounds, likelyCarriers } from "@/carriers/detect";
 import { CARRIER_IDS, carrierName, isCarrierId } from "@/carriers/names";
-import { displayStatus } from "@/lib/status";
+import { toneOf } from "@/lib/journey";
 import { LOOKUP_LIMITED_MESSAGE } from "@/lib/track-limit";
-import { withParcel } from "@/lib/after-login";
-import { inputStyle, buttonStyle, buttonGhostStyle, cardStyle, statusPillStyle } from "./styles";
-import { Timeline } from "./components/Timeline";
-import { ResultMeta } from "./components/ResultMeta";
-import { ShareButton } from "./components/ShareButton";
-import { CopyButton } from "./components/CopyButton";
-import { ResultSkeleton } from "./components/ResultSkeleton";
-import { IntervalPicker } from "./components/IntervalPicker";
+import { CourierList } from "./components/CourierList";
+import { NotifyForm } from "./components/NotifyForm";
+import { ParcelAnswer } from "./components/ParcelAnswer";
+import { ParcelDetails } from "./components/ParcelDetails";
 import { WatchRequestForm } from "./components/WatchRequestForm";
-
-const DEFAULT_INTERVAL_SECONDS = 15 * 60;
 
 const labelForCarrier = carrierName;
 function isKnownCarrier(id: string): boolean {
   return id === AUTO_CARRIER || isCarrierId(id);
 }
-function listLabels(ids: string[]): string {
+function listLabels(ids: string[], join: "and" | "or" = "and"): string {
   const names = ids.map(labelForCarrier);
-  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} ${join} ${names[names.length - 1]}`;
 }
 
 type ApiFailure = { error?: string; message?: string };
@@ -62,30 +55,34 @@ function firstSuccess(lookups: Promise<LookupOutcome>[]): Promise<{ hit: LookupO
   });
 }
 
+type UiError = { title: string; msg: string; retry: boolean };
+
 // Turn API error codes into copy a person can act on. Carrier-specific
 // invalid_input messages are already good, so those pass through.
-function describeFailure(f: LookupOutcome & { ok: false }, carrierId: string): { msg: string; retry: boolean } {
+function describeFailure(f: LookupOutcome & { ok: false }, carrierId: string): UiError {
   const name = labelForCarrier(carrierId);
   switch (f.body.error) {
     case "not_found":
-      return { msg: `No shipment found with that number at ${name}.`, retry: false };
+      return {
+        title: "Nothing found yet",
+        msg: `${name} doesn’t know this number. A parcel booked today can take from a few hours to a day to show up. Check the number, or let us tell you when it appears.`,
+        retry: false,
+      };
     case "invalid_input":
-      return { msg: f.body.message ?? `That doesn't look like a valid ${name} tracking number.`, retry: false };
+      return { title: "That number doesn’t fit", msg: f.body.message ?? `It isn’t shaped like a ${name} number. Check for a missing or extra character.`, retry: false };
     case "rate_limited":
       // Our own per-visitor cap (DTDC, India Post) is not the carrier's doing
       // and doesn't clear in a minute, so say what the API said.
-      if (f.body.message === LOOKUP_LIMITED_MESSAGE) return { msg: LOOKUP_LIMITED_MESSAGE, retry: false };
-      return { msg: `${name} is rate-limiting lookups right now. Try again in a minute.`, retry: true };
+      if (f.body.message === LOOKUP_LIMITED_MESSAGE) return { title: "Too many lookups", msg: LOOKUP_LIMITED_MESSAGE, retry: false };
+      return { title: "Too many lookups", msg: `${name} is limiting lookups right now. Try again in a minute.`, retry: true };
     case "upstream_error":
-      return { msg: `Couldn't reach ${name} just now. Try again shortly.`, retry: true };
+      return { title: `Couldn’t reach ${name}`, msg: "Their site isn’t answering properly. Try again shortly.", retry: true };
     case "network":
-      return { msg: "Network error. Check your connection and try again.", retry: true };
+      return { title: "No connection", msg: "Check your internet connection and try again.", retry: true };
     default:
-      return { msg: f.body.message ?? f.body.error ?? "Something went wrong. Try again.", retry: true };
+      return { title: "That didn’t work", msg: f.body.message ?? "Something went wrong on our side. Try again.", retry: true };
   }
 }
-
-type UiError = { msg: string; retry: boolean };
 
 export default function Home() {
   const [carrier, setCarrier] = useState<string>(AUTO_CARRIER);
@@ -98,6 +95,9 @@ export default function Home() {
   // When a track comes back not_found, remember the (carrier, tracking) the
   // user typed so we can offer to pre-watch it before the carrier ingests it.
   const [notFound, setNotFound] = useState<{ carrier: string; tracking: string } | null>(null);
+  // Auto-detect asked these and nobody knew the number: the visitor can say
+  // which courier it is and be told when it shows up.
+  const [askedAll, setAskedAll] = useState<{ carriers: string[]; tracking: string } | null>(null);
 
   // The lookup itself failed (courier down, our own per-visitor cap), so there
   // is nothing to show, but alerts can still be set up: the poller looks the
@@ -114,13 +114,15 @@ export default function Home() {
     setResolvedCarrier(null);
     setNotFound(null);
     setUnloaded(null);
+    setAskedAll(null);
 
     // Carriers asked together, then any worth asking only if those all miss.
     const rounds = carrierSel === AUTO_CARRIER ? detectRounds(cleaned) : [[carrierSel]];
     const targets = rounds.flat();
     if (targets.length === 0) {
       setError({
-        msg: "That doesn't look like a tracking number we recognise. Pick the carrier from the list and try again.",
+        title: "That number doesn’t fit",
+        msg: "It isn’t shaped like a number from any courier we know. Check for a missing or extra character.",
         retry: false,
       });
       setLoading(false);
@@ -172,20 +174,25 @@ export default function Home() {
       const checked = targets.filter((id) => !unreachable.some((f) => f.carrier === id));
       if (unreachable.length === 0) {
         setError({
-          msg: `No shipment found with that number at ${listLabels(targets)}. If it was booked in the last day, pick the carrier and we can watch it for you.`,
+          title: "Nothing found yet",
+          msg: `We asked ${listLabels(targets, "and")}. If it was booked in the last day it may not be in their system yet. Tell us the courier and we’ll let you know when it shows up.`,
           retry: false,
         });
+        setAskedAll({ carriers: targets, tracking: cleaned });
         return;
       }
       const down = listLabels(unreachable.map((f) => f.carrier).filter(Boolean));
-      setError({
-        msg: checked.length
-          ? `Not found at ${listLabels(checked)}. Couldn't reach ${down || "one carrier"} just now, so try again shortly.`
-          : describeFailure(unreachable[0], unreachable[0].carrier || targets[0]).msg,
-        retry: true,
-      });
+      setError(
+        checked.length
+          ? {
+              title: `Couldn’t reach ${down || "every courier"}`,
+              msg: `${listLabels(checked, "and")} ${checked.length === 1 ? "doesn’t" : "don’t"} know this number. Try again shortly to check the rest.`,
+              retry: true,
+            }
+          : describeFailure(unreachable[0], unreachable[0].carrier || targets[0]),
+      );
     } catch (err) {
-      setError({ msg: err instanceof Error ? err.message : "Network error", retry: true });
+      setError({ title: "That didn’t work", msg: err instanceof Error ? err.message : "Something went wrong. Try again.", retry: true });
     } finally {
       setLoading(false);
     }
@@ -214,6 +221,10 @@ export default function Home() {
       cancelled = true;
     };
   }, [runLookup]);
+
+  // Nothing looked up yet: the big question and the list of couriers.
+  const fresh = !loading && !error && !result && !notFound && !unloaded;
+  const likely = likelyCarriers(tracking);
 
   function chooseCarrier(id: string) {
     setCarrier(id);
@@ -254,398 +265,124 @@ export default function Home() {
           }),
         }}
       />
-      <main style={{ maxWidth: 760, margin: "0 auto", padding: "64px 24px" }}>
-      <header style={{ textAlign: "center", marginBottom: 40 }}>
-        <span
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 6,
-            padding: "4px 12px",
-            borderRadius: 999,
-            background: "var(--accent-soft)",
-            color: "var(--accent)",
-            fontSize: 12,
-            fontWeight: 600,
-            marginBottom: 16,
-            border: "1px solid var(--accent-soft)",
-          }}
-        >
-          ✦ Free & open source
-        </span>
-        <h1
-          style={{
-            // Fixed 44px took four lines on a 320px phone.
-            fontSize: "clamp(32px, 9vw, 44px)",
-            fontWeight: 800,
-            margin: "0 0 12px",
-            letterSpacing: "-0.03em",
-            background: "var(--hero-text-gradient)",
-            WebkitBackgroundClip: "text",
-            WebkitTextFillColor: "transparent",
-            backgroundClip: "text",
-            lineHeight: 1.1,
-          }}
-        >
-          Track shipments,<br />get instant alerts
-        </h1>
-        <p style={{ color: "var(--muted-on-bg)", margin: 0, fontSize: 16, maxWidth: 480, marginInline: "auto" }}>
-          Paste a tracking or AWB number from Blue Dart, Delhivery, DTDC, Amazon
-          Shipping, Ekart and {CARRIER_IDS.length - 5} more couriers to see live status, then opt
-          in to alerts when it changes.
-        </p>
-      </header>
-
-      <form
-        onSubmit={handleSubmit}
-        className="track-form"
-        style={{
-          ...cardStyle,
-          padding: 12,
-          display: "flex",
-          gap: 8,
-          flexWrap: "wrap",
-          marginBottom: 24,
-          boxShadow: "var(--shadow-lg)",
-        }}
-      >
-        <select
-          value={carrier}
-          onChange={(e) => chooseCarrier(e.target.value)}
-          aria-label="Carrier"
-          style={{ ...inputStyle, border: "none", background: "transparent", fontWeight: 500 }}
-        >
-          <option value={AUTO_CARRIER}>Auto-detect carrier</option>
-          {CARRIER_IDS.map((id) => (
-            <option key={id} value={id}>
-              {id === "tpc" ? `${carrierName(id)} (TPC)` : carrierName(id)}
-            </option>
-          ))}
-        </select>
-        <input
-          value={tracking}
-          onChange={(e) => setTracking(e.target.value)}
-          placeholder="Enter tracking / AWB number"
-          aria-label="Tracking number"
-          autoComplete="off"
-          style={{ ...inputStyle, flex: 1, minWidth: 220, border: "none", background: "transparent", fontSize: 15 }}
-        />
-        <button type="submit" disabled={loading || !tracking.trim()} style={buttonStyle}>
-          {loading ? "Tracking…" : "Track →"}
-        </button>
-      </form>
-
-
-      {loading && <ResultSkeleton />}
-
-      {error && (
-        <div
-          role="alert"
-          style={{
-            ...cardStyle,
-            borderColor: "var(--danger-border)",
-            background: "var(--danger-bg)",
-            color: "var(--danger)",
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            flexWrap: "wrap",
-            marginBottom: 16,
-          }}
-        >
-          <span aria-hidden style={{ fontSize: 16 }}>⚠</span>
-          <span style={{ fontSize: 14, fontWeight: 500, flex: 1, minWidth: 200 }}>{error.msg}</span>
-          {error.retry && (
-            <button
-              type="button"
-              onClick={() => void runLookup(carrier, tracking)}
-              style={{ ...buttonGhostStyle, padding: "7px 14px", fontSize: 13 }}
-            >
-              Retry
-            </button>
-          )}
-        </div>
-      )}
-
-      {notFound && (
-        <div style={{ ...cardStyle, padding: 0, overflow: "hidden", marginBottom: 8 }}>
-          <div
-            style={{
-              padding: "16px 20px",
-              background: "var(--accent-soft)",
-              borderBottom: "1px solid var(--border)",
-            }}
-          >
-            <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>
-              Not in {labelForCarrier(notFound.carrier)}&rsquo;s system yet
-            </div>
-            <div style={{ fontSize: 13, color: "var(--fg-soft)", lineHeight: 1.5 }}>
-              Freshly-booked shipments can take a few hours to a day to appear. Leave
-              an email and we&rsquo;ll check this number every hour for the next couple
-              of days — less often after that — and mail you as soon as it shows up,
-              then on every change after.
-            </div>
-          </div>
-          <div style={{ padding: "16px 20px 20px" }}>
-            {/* Not NotifyForm: that one sends signed-out visitors to the signup
-                page, which is a dead end for someone who came here from a
-                shared link. This form takes an email from anyone and confirms
-                it by mail. */}
-            <WatchRequestForm
-              carrier={notFound.carrier}
-              carrierName={labelForCarrier(notFound.carrier)}
-              trackingNumber={notFound.tracking}
-              embedded
-            />
-          </div>
-        </div>
-      )}
-
-      {unloaded && <NotifyForm carrier={unloaded.carrier} trackingNumber={unloaded.tracking} />}
-
-      {result && (
-        <>
-          <div style={{ ...cardStyle, padding: 0, overflow: "hidden", boxShadow: "var(--shadow-md)" }}>
-            <div
-              style={{
-                padding: "20px 24px",
-                background: "linear-gradient(135deg, var(--accent-soft) 0%, var(--accent-wash) 100%)",
-                borderBottom: "1px solid var(--border)",
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                <div>
-                  <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 500, marginBottom: 4 }}>
-                    {labelForCarrier(result.carrier).toUpperCase()} · WAYBILL
-                    {carrier === AUTO_CARRIER && <span style={{ fontWeight: 400 }}> · auto-detected</span>}
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <span style={{ fontFamily: "ui-monospace, monospace", fontSize: 18, fontWeight: 600 }}>
-                      {result.trackingNumber}
-                    </span>
-                    <CopyButton value={result.trackingNumber} />
-                  </div>
-                </div>
-                <span style={statusPillStyle(result.status)}>{displayStatus(result.status, result.events[result.events.length - 1]?.description)}</span>
+      <main>
+        <section className="band" data-tone={result ? toneOf(result.status) : notFound || askedAll ? "waiting" : undefined}>
+          <div className={`wrap ask${fresh ? "" : " compact"}`}>
+            {fresh && <h1>Where’s my parcel?</h1>}
+            <form onSubmit={handleSubmit} className="find">
+              <div className="find-row">
+                <input
+                  value={tracking}
+                  onChange={(e) => setTracking(e.target.value)}
+                  placeholder="Tracking number"
+                  aria-label="Tracking number"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                />
+                <button type="submit" disabled={loading || !tracking.trim()}>
+                  {loading ? "Looking…" : "Find it"}
+                </button>
               </div>
-              {result.origin && result.destination && (
-                <div style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 12, fontSize: 14, color: "var(--fg-soft)" }}>
-                  <span style={{ fontWeight: 500 }}>{result.origin}</span>
-                  <span style={{ flex: 1, height: 1, background: "linear-gradient(90deg, var(--border-strong), var(--accent), var(--border-strong))" }} />
-                  <span style={{ fontWeight: 500 }}>{result.destination}</span>
+              <label className="find-courier">
+                Courier
+                <select value={carrier} onChange={(e) => chooseCarrier(e.target.value)} aria-label="Carrier">
+                  <option value={AUTO_CARRIER}>Work it out from the number</option>
+                  {CARRIER_IDS.map((id) => (
+                    <option key={id} value={id}>
+                      {id === "tpc" ? `${carrierName(id)} (TPC)` : carrierName(id)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </form>
+            {fresh && (
+              <p className="hint" aria-live="polite">
+                {carrier !== AUTO_CARRIER || likely.length === 0
+                  ? "Paste the number from your message or receipt. It’s free, and you don’t need an account."
+                  : likely.length === 1
+                    ? `That looks like ${labelForCarrier(likely[0])}.`
+                    : `${listLabels(likely)} use numbers like that. We’ll ask them all.`}
+              </p>
+            )}
+          </div>
+
+          {loading && (
+            <div className="wrap answer" role="status">
+              <h1 className="looking">Looking for it</h1>
+              <p>Asking the courier. This usually takes a few seconds.</p>
+            </div>
+          )}
+          {error && (
+            <div className="wrap answer" role="alert">
+              <h1>{error.title}</h1>
+              <p>{error.msg}</p>
+              {error.retry && (
+                <div className="chips">
+                  <button type="button" onClick={() => void runLookup(carrier, tracking)}>
+                    Try again
+                  </button>
                 </div>
               )}
-              <ResultMeta events={result.events} estimatedDelivery={result.estimatedDelivery} />
-              <div style={{ marginTop: 16 }}>
-                <ShareButton
-                  url={`${typeof window !== "undefined" ? window.location.origin : ""}/track/${encodeURIComponent(result.carrier)}/${encodeURIComponent(result.trackingNumber)}`}
-                  title={`Track ${result.trackingNumber}`}
-                  text={`Tracking ${labelForCarrier(result.carrier)} shipment ${result.trackingNumber} — ${displayStatus(result.status, result.events[result.events.length - 1]?.description)}`}
-                />
-              </div>
+              {askedAll && (
+                <div className="chips" role="group" aria-label="Which courier is it?">
+                  {askedAll.carriers.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setAskedAll(null);
+                        setCarrier(id);
+                        setNotFound({ carrier: id, tracking: askedAll.tracking });
+                        setError(null);
+                      }}
+                    >
+                      {labelForCarrier(id)}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-
-            <div style={{ padding: "8px 24px 20px" }}>
-              <Timeline events={result.events} />
-            </div>
-          </div>
-
-          {/* Nothing to be told about once it's delivered or returned. */}
-          {result.status !== "delivered" && result.status !== "returned" && (
-            <NotifyForm carrier={resolvedCarrier ?? result.carrier} trackingNumber={result.trackingNumber} />
           )}
-        </>
-      )}
+          {notFound && !error && (
+            <div className="wrap answer">
+              <h1>We’ll watch for it</h1>
+              <p>
+                Leave your email below and we’ll check {labelForCarrier(notFound.carrier)} for {notFound.tracking} until it shows up.
+              </p>
+            </div>
+          )}
+          {result && <ParcelAnswer result={result} />}
+        </section>
 
-      <footer style={{ marginTop: 64, textAlign: "center", color: "var(--muted-on-bg)", fontSize: 13 }}>
-        <div style={{ display: "flex", justifyContent: "center", gap: 14, flexWrap: "wrap", marginBottom: 10 }}>
-          <Link href="/couriers" style={{ color: "var(--muted-on-bg)" }}>Couriers</Link>
-          <span style={{ color: "var(--muted-on-bg)" }}>·</span>
-          <Link href="/faq" style={{ color: "var(--muted-on-bg)" }}>FAQ</Link>
-          <span style={{ color: "var(--muted-on-bg)" }}>·</span>
-          <Link href="/privacy" style={{ color: "var(--muted-on-bg)" }}>Privacy</Link>
-          <span style={{ color: "var(--muted-on-bg)" }}>·</span>
-          <Link href="/terms" style={{ color: "var(--muted-on-bg)" }}>Terms</Link>
-          <span style={{ color: "var(--muted-on-bg)" }}>·</span>
-          <a href="https://github.com/Aswincloud/shiptrack" style={{ color: "var(--muted-on-bg)" }}>GitHub</a>
-        </div>
-        <div>MIT licensed · made by <a href="mailto:aswin@aswincloud.com" style={{ color: "var(--muted-on-bg)" }}>Aswin</a></div>
-      </footer>
-    </main>
+        {fresh && <CourierList likely={carrier === AUTO_CARRIER ? likely : []} />}
+
+        {notFound && (
+          <div className="wrap under single">
+            {/* Not NotifyForm: this one is for a parcel the courier doesn't
+                know yet, and says so. */}
+            <WatchRequestForm key={notFound.carrier} carrier={notFound.carrier} carrierName={labelForCarrier(notFound.carrier)} trackingNumber={notFound.tracking} />
+          </div>
+        )}
+        {unloaded && (
+          <div className="wrap under single">
+            <NotifyForm carrier={unloaded.carrier} trackingNumber={unloaded.tracking} />
+          </div>
+        )}
+        {result && (
+          <ParcelDetails
+            result={result}
+            carrierName={labelForCarrier(result.carrier)}
+            shareUrl={`${typeof window !== "undefined" ? window.location.origin : ""}/track/${encodeURIComponent(result.carrier)}/${encodeURIComponent(result.trackingNumber)}`}
+            // Nothing to be told about once it's delivered or returned.
+            alerts={
+              result.status !== "delivered" && result.status !== "returned" ? (
+                <NotifyForm carrier={resolvedCarrier ?? result.carrier} trackingNumber={result.trackingNumber} />
+              ) : undefined
+            }
+          />
+        )}
+      </main>
     </>
   );
 }
-
-interface Me {
-  userId: string;
-  email: string;
-}
-
-function NotifyForm({
-  carrier,
-  trackingNumber,
-  embedded = false,
-}: {
-  carrier: string;
-  trackingNumber: string;
-  embedded?: boolean;
-}) {
-  // When embedded inside another card (e.g. the pre-track prompt), shed our own
-  // card chrome so we don't double up borders/background.
-  const outerStyle = embedded ? { padding: 16 } : { ...cardStyle, marginTop: 16 };
-  const [me, setMe] = useState<Me | null | undefined>(undefined);
-  const [email, setEmail] = useState("");
-  const [label, setLabel] = useState("");
-  const [intervalSeconds, setIntervalSeconds] = useState<number>(DEFAULT_INTERVAL_SECONDS);
-  const [submitting, setSubmitting] = useState(false);
-  const [status, setStatus] = useState<{ kind: "ok" | "err"; msg: string } | null>(null);
-
-  useEffect(() => {
-    fetch("/api/auth/me")
-      .then((r) => r.json())
-      .then((b: Me | null) => {
-        setMe(b);
-        if (b?.email) setEmail(b.email);
-      })
-      .catch(() => setMe(null));
-  }, []);
-
-  async function handle(e: React.FormEvent) {
-    e.preventDefault();
-    if (!email.trim()) return;
-    setSubmitting(true);
-    setStatus(null);
-    try {
-      const res = await fetch("/api/watches", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: email.trim(),
-          carrier,
-          trackingNumber,
-          label: label.trim() || undefined,
-          pollIntervalSeconds: intervalSeconds,
-        }),
-      });
-      const body = await res.json();
-      if (!res.ok) {
-        setStatus({ kind: "err", msg: body.message ?? body.error ?? "Failed to register watch" });
-      } else if (body.duplicate) {
-        setStatus({
-          kind: "ok",
-          msg:
-            body.status === "pending_confirmation"
-              ? `You already asked for alerts at ${email}. They start once it is confirmed from that email.`
-              : `You're already watching this shipment for ${email}.`,
-        });
-      } else if (body.status === "pending_confirmation") {
-        // Not your own account address — alerts don't start until whoever owns
-        // that inbox clicks the confirmation link.
-        setStatus({
-          kind: "ok",
-          msg: `Confirmation sent to ${email}. Alerts start once it is confirmed from that email.`,
-        });
-        setLabel("");
-      } else {
-        setStatus({ kind: "ok", msg: `Watching. You'll get an email at ${email} on status changes.` });
-        setLabel("");
-      }
-    } catch (err) {
-      setStatus({ kind: "err", msg: err instanceof Error ? err.message : "Network error" });
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  if (me === undefined) return null;
-
-  // No account needed: the same email/WhatsApp form as the share page. This
-  // used to be a "Create an account / Sign in" box, so a visitor who only
-  // wanted one parcel's alerts had to register first, and mostly didn't.
-  if (me === null) {
-    const parcel = { carrier, tracking: trackingNumber };
-    return (
-      <div style={outerStyle}>
-        <WatchRequestForm carrier={carrier} carrierName={labelForCarrier(carrier)} trackingNumber={trackingNumber} mode="changes" />
-        <div style={{ marginTop: 14, fontSize: 13, color: "var(--muted)" }}>
-          Tracking several parcels? <Link href={withParcel("/signup", parcel)}>Create an account</Link> or{" "}
-          <Link href={withParcel("/login", parcel)}>sign in</Link> to keep them in one place.
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div style={outerStyle}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-        <span
-          aria-hidden
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 8,
-            background: "var(--accent-soft)",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: "var(--accent)",
-            fontSize: 16,
-          }}
-        >
-          🔔
-        </span>
-        <div>
-          <div style={{ fontWeight: 600, fontSize: 15 }}>Notify me on changes</div>
-          <div style={{ color: "var(--muted)", fontSize: 12 }}>Unsubscribe link in every email.</div>
-        </div>
-      </div>
-      <form onSubmit={handle} style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 16 }}>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            aria-label="Email address for alerts"
-            autoComplete="email"
-            required
-            style={{ ...inputStyle, flex: 2, minWidth: 200 }}
-          />
-          <input
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            placeholder="Label (optional)"
-            aria-label="Label for this shipment"
-            maxLength={80}
-            style={{ ...inputStyle, flex: 1, minWidth: 140 }}
-          />
-        </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 500 }}>Check</span>
-          <IntervalPicker value={intervalSeconds} onChange={setIntervalSeconds} />
-          <button type="submit" disabled={submitting || !email.trim()} style={{ ...buttonStyle, marginLeft: "auto" }}>
-            {submitting ? "Saving…" : "Notify me"}
-          </button>
-        </div>
-      </form>
-      {status && (
-        <div
-          role={status.kind === "ok" ? "status" : "alert"}
-          style={{
-            marginTop: 14,
-            padding: "10px 14px",
-            borderRadius: 10,
-            fontSize: 13,
-            fontWeight: 500,
-            background: status.kind === "ok" ? "var(--success-bg)" : "var(--danger-bg)",
-            border: `1px solid ${status.kind === "ok" ? "var(--success-border)" : "var(--danger-border)"}`,
-            color: status.kind === "ok" ? "var(--success)" : "var(--danger)",
-          }}
-        >
-          {status.msg}
-        </div>
-      )}
-    </div>
-  );
-}
-

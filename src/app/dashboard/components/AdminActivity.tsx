@@ -61,7 +61,7 @@ export function AdminActivity({ counts }: { counts: CountRow[] }) {
           </table>
         </div>
       )}
-      <p style={{ fontSize: 12, color: "var(--muted-on-bg)", margin: "8px 4px 0", lineHeight: 1.5 }}>
+      <p style={{ fontSize: 12, color: "var(--muted)", margin: "8px 4px 0", lineHeight: 1.5 }}>
         &ldquo;Not found&rdquo; runs high: auto-detect asks several couriers about each number, and all but one say no.
         Visits by bots to shared links are included. Errors include the poller&rsquo;s own checks.
       </p>

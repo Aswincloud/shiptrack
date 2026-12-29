@@ -1,0 +1,212 @@
+import type { ShipmentStatus, TrackingEvent } from "@/carriers/types";
+import { parseCarrierDate } from "./dates";
+import { displayStatus } from "./status";
+
+// Turns a courier's flat list of scans into what a person asked: where is it,
+// how did it get there, what is left. Used by the result page, the shared
+// tracking page and the dashboard's history window.
+//
+// Couriers write places in every shape ("KARNAL, HARYANA, 132001", "MUMBAI
+// CHAKALA HUB", "Viluppuram_Pallithennal_P (Tamil Nadu)"), leave them out, or
+// give the place a parcel was *sent to* as if it were there. The rule here is
+// to say less when unsure: a headline must never put a parcel somewhere the
+// scans don't.
+
+export interface Stop {
+  /** Cleaned-up place name. Undefined when no scan so far gave one. */
+  place?: string;
+  /** Oldest first, like the input. */
+  scans: TrackingEvent[];
+}
+
+type Shipment = { status: ShipmentStatus; events: TrackingEvent[]; origin?: string; destination?: string };
+
+const ARROW = /\s*(?:→|-to-)\s*/i;
+
+/** A courier's place text as a person would write it. Undefined for blanks and internal codes. */
+export function tidyPlace(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  let s = raw.split(ARROW)[0];
+  s = s
+    .replace(/\([^)]*\)/g, " ") // "(Tamil Nadu)"
+    .split(",")[0] // state and PIN after the first comma
+    .trim();
+  // Branch codes such as ST Courier's "TNPDY-TUV" mean nothing to a reader.
+  if (/^[A-Z]{2,6}-[A-Z]{2,4}$/.test(s)) return undefined;
+  s = s.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  // A lone trailing letter is a code or a cut-off word: "Hyderabad Dartplus H".
+  s = s.replace(/(\S{3,}) [A-Za-z]$/, "$1");
+  if (!/[a-z]{2}/i.test(s)) return undefined;
+  const single = !s.includes(" ");
+  return s
+    .split(" ")
+    .map((w) => {
+      if (/^hub$/i.test(w)) return "hub";
+      if (/[a-z]/.test(w)) return w;
+      // All capitals: keep initials ("HSR", "MEPZ", India Post's "SO" for sub
+      // office), sentence-case the rest.
+      if (w.length <= 2 || !/[AEIOU]/.test(w) || (single && w.length <= 4)) return w;
+      return w[0] + w.slice(1).toLowerCase();
+    })
+    .join(" ");
+}
+
+// Same town, different spelling, for deciding whether two names are one stop.
+const SAME: [RegExp, string][] = [
+  [/\b(?:pondicherry|pondy|pondichery)\b/g, "puducherry"],
+  [/\bbangalore\b/g, "bengaluru"],
+  [/\bbombay\b/g, "mumbai"],
+  [/\bmadras\b/g, "chennai"],
+];
+function placeKey(place: string): string {
+  let k = place.toLowerCase().replace(/\b(?:mini )?hub\b/g, "").replace(/\s+/g, " ").trim();
+  for (const [re, to] of SAME) k = k.replace(re, to);
+  return k;
+}
+function samePlace(a: string, b: string): boolean {
+  const x = placeKey(a);
+  const y = placeKey(b);
+  return x !== "" && y !== "" && (x === y || x.includes(y) || y.includes(x));
+}
+
+/**
+ * Where a scan says the parcel is heading, when it says so. TPC puts the
+ * place it was sent to in its location field ("Despatched to Ahmedabad" at
+ * "Ahmedabad"), so that must not be read as having got there.
+ */
+function headingTo(ev: TrackingEvent): string | undefined {
+  const [, to] = (ev.location ?? "").split(ARROW);
+  if (to) return tidyPlace(to);
+  const m = ev.description.match(/^\s*d[ei]spatched to (.+)$/i);
+  return m ? tidyPlace(m[1]) : undefined;
+}
+function scanPlace(ev: TrackingEvent): string | undefined {
+  const at = tidyPlace(ev.location);
+  if (at && /^\s*d[ei]spatched to /i.test(ev.description)) {
+    const to = headingTo(ev);
+    if (to && samePlace(at, to)) return undefined; // the destination, not the scan's own place
+  }
+  return at;
+}
+
+/** Scans grouped into stops, oldest first. A scan without a place belongs to the stop before it. */
+export function stopsOf(events: TrackingEvent[]): Stop[] {
+  const stops: Stop[] = [];
+  for (const ev of events) {
+    const place = scanPlace(ev);
+    const last = stops[stops.length - 1];
+    if (!last) stops.push({ place, scans: [ev] });
+    else if (!place) last.scans.push(ev);
+    else if (!last.place) {
+      // Everything so far had no place (a label, a pickup): it began here.
+      last.place = place;
+      last.scans.push(ev);
+    } else if (placeKey(last.place) === placeKey(place)) last.scans.push(ev);
+    else stops.push({ place, scans: [ev] });
+  }
+  return stops;
+}
+
+const isHub = (place: string) => /\bhub$/.test(place);
+const withoutHub = (place: string) => place.replace(/\s+(?:Mini )?hub$/i, "");
+const inPlace = (place: string) => (isHub(place) ? `at the ${place}` : `in ${place}`);
+
+/** The one-line answer to "where's my parcel?". */
+export function headline(s: Shipment): string {
+  const latest = s.events[s.events.length - 1];
+  const label = displayStatus(s.status, latest?.description);
+  const place = latest ? stopsOf(s.events).at(-1)?.place : undefined;
+
+  switch (s.status) {
+    case "delivered":
+      return place ? `Delivered in ${withoutHub(place)}` : "Delivered";
+    case "out_for_delivery":
+      return label === "Out for delivery" && place ? `Out for delivery in ${withoutHub(place)}` : label;
+    case "picked_up":
+      return place ? `${label} ${inPlace(place)}` : label;
+    case "in_transit": {
+      const to = latest ? headingTo(latest) : undefined;
+      if (to) return `On the way to ${isHub(to) ? `the ${to}` : to}`;
+      if (label === "Departed hub") return place ? `On the way from ${withoutHub(place)}` : "On the way";
+      if (label === "Arrived at hub") return place ? `It’s ${inPlace(place)}` : label;
+      if (label === "In transit") return place ? `On the way, last seen ${inPlace(place)}` : "On the way";
+      if (label === "Delayed") return "On the way, but running late";
+      return label;
+    }
+    default:
+      // Waiting, problems, returns and anything unrecognised: the status label
+      // already comes from the courier's own words.
+      return label;
+  }
+}
+
+/** Which of the page's colours a status gets. */
+export type Tone = "moving" | "done" | "stuck" | "waiting";
+export function toneOf(status: string): Tone {
+  switch (status) {
+    case "delivered":
+      return "done";
+    case "exception":
+    case "returned":
+      return "stuck";
+    case "picked_up":
+    case "in_transit":
+    case "out_for_delivery":
+      return "moving";
+    default:
+      return "waiting";
+  }
+}
+
+export interface RouteNode {
+  name: string;
+  /** When it got there: the first scan at that stop. */
+  at?: Date;
+  state: "past" | "here" | "next";
+  /** It has left this stop and is on the road to the next one. */
+  left?: boolean;
+  /** Stops folded into this one to keep the line readable. */
+  folded?: number;
+}
+
+const MAX_STOPS = 3;
+
+/**
+ * The stops for the route line: where it has been, where it is, what is left.
+ * Empty when no scan named a place, since a line with nothing on it is noise.
+ */
+export function routeOf(s: Shipment): RouteNode[] {
+  const stops = stopsOf(s.events).filter((x): x is Stop & { place: string } => x.place !== undefined);
+  if (stops.length === 0) return [];
+  const at = (x: Stop) => x.scans.map((e) => parseCarrierDate(e.timestamp)).find((d) => d !== null) ?? undefined;
+  const all: RouteNode[] = stops.map((x) => ({ name: withoutHub(x.place), at: at(x), state: "past" }));
+
+  // Start, a folded middle, and where it is now.
+  const middle = all.length - 2;
+  let nodes: RouteNode[] =
+    all.length <= MAX_STOPS ? all : [all[0], { name: `${middle} stops`, state: "past", folded: middle }, all[all.length - 1]];
+
+  const last = nodes[nodes.length - 1];
+  if (s.status === "delivered") {
+    const done = parseCarrierDate(s.events[s.events.length - 1]?.timestamp) ?? undefined;
+    return [...nodes, { name: "Delivered", at: done, state: "here" }];
+  }
+  last.state = "here";
+  const latest = s.events[s.events.length - 1];
+  if (s.status === "in_transit" && (headingTo(latest) || displayStatus(s.status, latest.description) === "Departed hub")) last.left = true;
+  // A return isn't heading for the recipient any more.
+  if (s.status === "returned") return nodes;
+
+  const dest = tidyPlace(s.destination);
+  const local = s.status === "out_for_delivery" || s.status === "exception";
+  if (dest && !local && !samePlace(dest, last.name)) nodes = [...nodes, { name: withoutHub(dest), state: "next" }];
+  return [...nodes, { name: "Delivery", state: "next" }];
+}
+
+/** "14 Dec, 5:45 pm" in Indian time, with the year only when it isn't this one. */
+export function shortTime(d: Date, now: Date = new Date()): string {
+  const f = (o: Intl.DateTimeFormatOptions, x = d) => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", ...o }).format(x);
+  const year = f({ year: "numeric" });
+  const day = `${f({ day: "numeric" })} ${f({ month: "short" }).replace("Sept", "Sep")}${year === f({ year: "numeric" }, now) ? "" : ` ${year}`}`;
+  return `${day}, ${f({ hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s?(am|pm)/i, (_, x: string) => ` ${x.toLowerCase()}`)}`;
+}

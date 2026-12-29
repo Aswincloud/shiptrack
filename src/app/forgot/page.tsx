@@ -35,7 +35,7 @@ export default function ForgotPage() {
   return (
     <main style={pageWrapStyle}>
       <h1 style={{ fontSize: 28, fontWeight: 700, marginBottom: 6, letterSpacing: "-0.02em" }}>Forgot password</h1>
-      <p style={{ color: "var(--muted-on-bg)", margin: "0 0 28px", fontSize: 15 }}>
+      <p style={{ color: "var(--muted)", margin: "0 0 28px", fontSize: 15 }}>
         Enter your account email — we&apos;ll send a reset link.
       </p>
       {sent ? (

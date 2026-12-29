@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { inputStyle, buttonStyle, buttonGhostStyle } from "@/app/styles";
 import { formatPhoneForDisplay } from "@/lib/whatsapp";
+import { FormNote } from "./FormNote";
 
 interface Me {
   userId: string;
@@ -29,15 +30,11 @@ export function WatchRequestForm({
   carrier,
   carrierName,
   trackingNumber,
-  embedded = false,
   mode = "appear",
 }: {
   carrier: string;
   carrierName: string;
   trackingNumber: string;
-  // Host card already explains what this is (the home page's "not in their
-  // system yet" panel), so drop our own heading and blurb.
-  embedded?: boolean;
   // "appear": the carrier doesn't know the number yet. "changes": it's already
   // moving and the visitor wants to hear about the next scans.
   mode?: "appear" | "changes";
@@ -169,34 +166,28 @@ export function WatchRequestForm({
 
   return (
     <div>
-      {!embedded && (
-        <>
-          <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>
-            {mode === "changes" ? "Get notified when this changes" : "Want to know when it appears?"}
-          </div>
-          <div style={{ color: "var(--muted)", fontSize: 13, lineHeight: 1.5, marginBottom: 14 }}>
-            {mode === "changes" ? "We'll check this shipment and tell you about each update" : "We’ll keep checking and let you know"}
-            {signedIn ? (
-              myWhatsapp ? (
-                <> by email, and on WhatsApp at {myWhatsapp} for the main milestones.</>
-              ) : waAvailable ? (
-                <>
-                  {" "}by email. Want WhatsApp too? <Link href="/settings">Add your number in Settings</Link>.
-                </>
-              ) : (
-                " by email."
-              )
-            ) : showWhatsApp ? (
-              " by email or WhatsApp."
-            ) : (
-              " by email."
-            )}
-          </div>
-        </>
-      )}
+      <h2 style={{ marginBottom: 4 }}>{mode === "changes" ? "Tell me when it moves" : "Tell me when it shows up"}</h2>
+      <div style={{ color: "var(--muted)", marginBottom: 14 }}>
+        {mode === "changes" ? "We’ll tell you about each update" : "We’ll keep checking and tell you"}
+        {signedIn ? (
+          myWhatsapp ? (
+            <> by email, and on WhatsApp at {myWhatsapp} for the main milestones.</>
+          ) : waAvailable ? (
+            <>
+              {" "}by email. Want WhatsApp too? <Link href="/settings">Add your number in Settings</Link>.
+            </>
+          ) : (
+            " by email."
+          )
+        ) : showWhatsApp ? (
+          " by email or WhatsApp. No account needed."
+        ) : (
+          " by email. No account needed."
+        )}
+      </div>
 
       {showWhatsApp && !otp && (
-        <div role="group" aria-label="How to notify you" style={{ display: "inline-flex", gap: 4, marginBottom: 12, padding: 3, borderRadius: 10, background: "var(--neutral-bg)" }}>
+        <div role="group" aria-label="How to notify you" style={{ display: "inline-flex", gap: 4, marginBottom: 12, padding: 3, borderRadius: 8, background: "var(--neutral-bg)" }}>
           {(["email", "whatsapp"] as Channel[]).map((c) => (
             <button
               key={c}
@@ -211,11 +202,11 @@ export function WatchRequestForm({
               style={{
                 ...buttonGhostStyle,
                 padding: "6px 14px",
-                fontSize: 13,
+                borderRadius: 6,
                 fontWeight: 600,
                 border: "none",
                 background: channel === c ? "var(--card)" : "transparent",
-                boxShadow: channel === c ? "var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.08))" : "none",
+                
               }}
             >
               {c === "email" ? "Email" : "WhatsApp"}
@@ -227,7 +218,7 @@ export function WatchRequestForm({
       {channel === "whatsapp" && showWhatsApp ? (
         otp ? (
           <form onSubmit={verifyCode} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <div style={{ fontSize: 13 }}>
+            <div>
               Enter the code we sent to <strong>{otp.phoneDisplay}</strong> on WhatsApp.
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -263,7 +254,7 @@ export function WatchRequestForm({
           </form>
         ) : (
           <form onSubmit={sendCode} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ display: "grid", gap: 10 }}>
               <input
                 type="tel"
                 value={phone}
@@ -277,25 +268,25 @@ export function WatchRequestForm({
               <input
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                placeholder="Label (optional)"
-                aria-label="Label for this shipment"
+                placeholder="What’s in it? (optional)"
+                aria-label="Name for this parcel"
                 maxLength={80}
                 style={{ ...inputStyle, flex: 1, minWidth: 140 }}
               />
             </div>
-            <button type="submit" disabled={submitting || !phone.trim()} style={{ ...buttonStyle, alignSelf: "flex-start" }}>
+            <button type="submit" disabled={submitting || !phone.trim()} style={{ ...buttonStyle, alignSelf: "stretch" }}>
               {submitting ? "Sending…" : "Send code"}
             </button>
           </form>
         )
       ) : (
         <form onSubmit={submitEmail} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ display: "grid", gap: 10 }}>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder="Your email"
               aria-label="Email address"
               autoComplete="email"
               required
@@ -304,35 +295,19 @@ export function WatchRequestForm({
             <input
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              placeholder="Label (optional)"
-              aria-label="Label for this shipment"
+              placeholder="What’s in it? (optional)"
+              aria-label="Name for this parcel"
               maxLength={80}
               style={{ ...inputStyle, flex: 1, minWidth: 140 }}
             />
           </div>
-          <button type="submit" disabled={submitting || !email.trim()} style={{ ...buttonStyle, alignSelf: "flex-start" }}>
-            {submitting ? "Saving…" : "Notify me"}
+          <button type="submit" disabled={submitting || !email.trim()} style={{ ...buttonStyle, alignSelf: "stretch" }}>
+            {submitting ? "Turning on…" : "Turn on alerts"}
           </button>
         </form>
       )}
 
-      {status && (
-        <div
-          role={status.kind === "ok" ? "status" : "alert"}
-          style={{
-            marginTop: 14,
-            padding: "10px 14px",
-            borderRadius: 10,
-            fontSize: 13,
-            fontWeight: 500,
-            background: status.kind === "ok" ? "var(--success-bg)" : "var(--danger-bg)",
-            border: `1px solid ${status.kind === "ok" ? "var(--success-border)" : "var(--danger-border)"}`,
-            color: status.kind === "ok" ? "var(--success)" : "var(--danger)",
-          }}
-        >
-          {status.msg}
-        </div>
-      )}
+      {status && <FormNote kind={status.kind}>{status.msg}</FormNote>}
     </div>
   );
 }

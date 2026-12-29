@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Free, open-source courier tracking for India with email alerts.",
     start_url: "/",
     display: "standalone",
-    background_color: "#f8fafc",
-    theme_color: "#6366f1",
+    background_color: "#ffc531",
+    theme_color: "#ffc531",
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
       { src: "/apple-icon.svg", sizes: "180x180", type: "image/svg+xml", purpose: "any" },

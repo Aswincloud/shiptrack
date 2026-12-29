@@ -161,7 +161,7 @@ export default function FaqPage() {
               borderRadius: 12,
               padding: "16px 20px",
               marginBottom: 8,
-              boxShadow: "var(--shadow-sm)",
+
             }}
           >
             <summary

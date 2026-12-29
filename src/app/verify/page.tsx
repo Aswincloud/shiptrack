@@ -147,7 +147,7 @@ function VerifyInner({ email, parcel }: { email: string; parcel: Parcel | null }
   return (
     <main style={pageWrapStyle}>
       <h1 style={{ fontSize: 28, fontWeight: 700, marginBottom: 6, letterSpacing: "-0.02em" }}>Verify your email</h1>
-      <p style={{ color: "var(--muted-on-bg)", margin: "0 0 28px", fontSize: 15 }}>
+      <p style={{ color: "var(--muted)", margin: "0 0 28px", fontSize: 15 }}>
         We sent a 6-digit code to <strong style={{ color: "var(--fg)" }}>{email}</strong>.
         {askPassword && " Enter it and choose the password for your account."}
       </p>
