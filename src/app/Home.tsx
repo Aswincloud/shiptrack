@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { TrackingResult } from "@/carriers/types";
 import { AUTO_CARRIER, detectRounds, likelyCarriers } from "@/carriers/detect";
 import { CARRIER_IDS, carrierName, isCarrierId } from "@/carriers/names";
-import { toneOf } from "@/lib/journey";
+import { headline, toneOf } from "@/lib/journey";
+import { rememberParcel, type RecentParcel } from "@/lib/recent";
 import { LOOKUP_LIMITED_MESSAGE } from "@/lib/track-limit";
 import { CourierList } from "./components/CourierList";
 import { lookupDone } from "./components/CourierNotice";
@@ -12,6 +13,7 @@ import { KeepChatClear } from "./components/KeepChatClear";
 import { NotifyForm } from "./components/NotifyForm";
 import { ParcelAnswer } from "./components/ParcelAnswer";
 import { ParcelDetails } from "./components/ParcelDetails";
+import { RecentParcels } from "./components/RecentParcels";
 import { WatchRequestForm } from "./components/WatchRequestForm";
 
 const labelForCarrier = carrierName;
@@ -143,6 +145,7 @@ export function Home() {
       if (hit && hit.ok) {
         setResult(hit.result);
         setResolvedCarrier(hit.carrier);
+        rememberParcel({ carrier: hit.carrier, tracking: hit.result.trackingNumber, answer: headline(hit.result), at: Date.now() });
         // Make the lookup addressable: refresh/back/share keeps the result.
         // An auto-detected hit keeps "auto" in the URL, so a refresh shows the
         // picker as the user left it rather than switched to the match.
@@ -231,6 +234,13 @@ export function Home() {
 
   function chooseCarrier(id: string) {
     setCarrier(id);
+  }
+
+  function lookAgain(p: RecentParcel) {
+    setCarrier(p.carrier);
+    setTracking(p.tracking);
+    window.scrollTo({ top: 0 });
+    void runLookup(p.carrier, p.tracking);
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -358,6 +368,7 @@ export function Home() {
           {result && <ParcelAnswer result={result} />}
         </section>
 
+        {fresh && <RecentParcels onPick={lookAgain} />}
         {fresh && <CourierList likely={carrier === AUTO_CARRIER ? likely : []} />}
 
         {notFound && (
@@ -389,6 +400,7 @@ export function Home() {
             }
           />
         )}
+        {!fresh && !loading && <RecentParcels current={result?.trackingNumber} onPick={lookAgain} />}
       </main>
     </>
   );
