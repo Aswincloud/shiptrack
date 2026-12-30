@@ -6,6 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { D1Database } from "@cloudflare/workers-types";
 import { CourierNotice } from "@/app/components/CourierNotice";
 import { couriersDown, noteCourier } from "@/lib/courier-health";
+import { listDueWatches } from "@/lib/db";
 import { recheckFailingCouriers } from "../workers/poller/courier-recheck";
 import { fixture } from "./helpers";
 import { makeSqliteD1 } from "./sqlite-d1";
@@ -47,8 +48,9 @@ describe("telling visitors a courier can't be reached", () => {
     await fail();
     await fail();
     await fail();
-    expect(await down()).toEqual([]); // someone pressing "Try again"
     later(6);
+    expect(await down()).toEqual([]); // someone pressing "Try again", and nothing since
+    await fail();
     expect(await couriersDown(db)).toEqual([{ carrier: "tpc", since: START / 1000 }]);
   });
 
@@ -61,13 +63,13 @@ describe("telling visitors a courier can't be reached", () => {
     }
   });
 
-  it("isn't about failures long apart, or old ones nobody has checked since", async () => {
-    await fail(); later(180); await fail(); later(180); await fail(); later(6);
-    expect(await down()).toEqual([]);
-    await fail(); await fail(); later(6);
+  it("counts failures however far apart, but goes quiet an hour after the last", async () => {
+    await fail(); later(180); await fail(); later(180); await fail();
     expect(await down()).toEqual(["tpc"]);
-    later(60);
+    later(61);
     expect(await down()).toEqual([]);
+    await fail(); // still no answer: say so again, since the first one
+    expect(await couriersDown(db)).toEqual([{ carrier: "tpc", since: START / 1000 }]);
   });
 
   it("ignores typos and rate limits, and never breaks a page", async () => {
@@ -113,23 +115,31 @@ describe("the poller asking whether it's back", () => {
     expect(asked).toEqual([]);
   });
 
-  it("has that courier's parcels checked at once when an outage ends", async () => {
+  it("has that courier's parcels checked on the next run when an outage ends", async () => {
+    const HALF_DAY = 12 * 3600;
     const add = (id: string, carrier: string) =>
-      sqlite.prepare(`INSERT INTO watches (id, email, carrier, tracking_number, status, created_at, poll_failures) VALUES (?, 'a@example.com', ?, ?, 'active', 0, 6)`).run(id, carrier, id);
+      sqlite
+        .prepare(
+          `INSERT INTO watches (id, email, carrier, tracking_number, status, created_at, confirmed_at, last_known_status, poll_interval_seconds, poll_failures, last_polled_at)
+           VALUES (?, 'a@example.com', ?, ?, 'active', 0, 0, 'in_transit', ?, 2, ?)`,
+        )
+        .run(id, carrier, id, HALF_DAY, Date.now() / 1000);
     add("a", "tpc");
     add("b", "akr");
-    const waits = () => (sqlite.prepare(`SELECT poll_failures n FROM watches ORDER BY id`).all() as { n: number }[]).map((r) => r.n);
-    await fail();
-    await noteCourier(db, "lookup_ok", "tpc"); // a blip, not an outage
-    expect(waits()).toEqual([6, 6]);
+    const due = async () => (await listDueWatches(db, Math.floor(Date.now() / 1000), 50)).map((w) => w.id);
+    // Quick retries, then an answer: a blip, so nothing changes.
     for (let i = 0; i < 3; i++) await fail();
     await noteCourier(db, "lookup_ok", "tpc");
-    expect(waits()).toEqual([0, 6]);
+    expect(await due()).toEqual([]);
+    for (let i = 0; i < 3; i++) { await fail(); later(3); }
+    expect(await due()).toEqual([]);
+    await noteCourier(db, "lookup_ok", "tpc");
+    expect(await due()).toEqual(["a"]);
   });
 });
 
 describe("the notice", () => {
-  const html = (...ids: string[]) => renderToStaticMarkup(createElement(CourierNotice, { down: ids.map((carrier) => ({ carrier, since: START / 1000 })) }));
+  const html = (...ids: string[]) => renderToStaticMarkup(createElement(CourierNotice, { initial: ids.map((carrier) => ({ carrier, since: START / 1000 })) }));
   it("names the couriers, and isn't there when all is well", () => {
     expect(html()).toBe("");
     expect(html("stcourier")).toContain("<strong>We can’t reach ST Courier right now</strong> (since 30 Dec, 12:15 pm). Alerts will carry on once it’s back.");

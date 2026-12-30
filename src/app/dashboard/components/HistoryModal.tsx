@@ -5,6 +5,7 @@ import type { TrackingResult } from "@/carriers/types";
 import { buttonGhostStyle, cardStyle, statusPillStyle } from "../../styles";
 import { Timeline } from "../../components/Timeline";
 import { CopyButton } from "../../components/CopyButton";
+import { lookupDone } from "../../components/CourierNotice";
 import { ShareButton } from "../../components/ShareButton";
 import { useScrollLock } from "../../components/useScrollLock";
 import { useDialogFocus } from "../../components/useDialogFocus";
@@ -44,6 +45,7 @@ export function HistoryModal({ watch, onClose }: { watch: ClientWatch; onClose: 
         if (!cancelled) setError(e instanceof Error ? e.message : "Couldn't load tracking.");
       })
       .finally(() => {
+        lookupDone();
         if (!cancelled) setLoading(false);
       });
     return () => {

@@ -127,7 +127,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${anek.variable} ${inter.variable}`} data-look={look}>
       <body>
-        <CourierNotice down={down} />
+        <CourierNotice initial={down} />
         {look === "classic" ? (
           <ClassicHeader signedIn={signedIn} />
         ) : (

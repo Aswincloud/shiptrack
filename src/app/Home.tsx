@@ -7,6 +7,7 @@ import { CARRIER_IDS, carrierName, isCarrierId } from "@/carriers/names";
 import { toneOf } from "@/lib/journey";
 import { LOOKUP_LIMITED_MESSAGE } from "@/lib/track-limit";
 import { CourierList } from "./components/CourierList";
+import { lookupDone } from "./components/CourierNotice";
 import { KeepChatClear } from "./components/KeepChatClear";
 import { NotifyForm } from "./components/NotifyForm";
 import { ParcelAnswer } from "./components/ParcelAnswer";
@@ -196,6 +197,7 @@ export function Home() {
       setError({ title: "That didn’t work", msg: err instanceof Error ? err.message : "Something went wrong. Try again.", retry: true });
     } finally {
       setLoading(false);
+      lookupDone();
     }
   }, []);
 
