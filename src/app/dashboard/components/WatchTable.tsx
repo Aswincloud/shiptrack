@@ -171,6 +171,8 @@ function WatchRow({
   const tone = w.status === "cancelled" || w.status === "pending" || !w.lastKnownStatus ? "waiting" : toneOf(w.lastKnownStatus);
 
   const doneAt = w.status === "completed" ? w.completedAt : null;
+  // Not while it waits for someone to confirm: nothing is checked until then.
+  const retrying = w.status === "active" && w.lastCheckFailed;
 
   return (
     <li>
@@ -187,7 +189,13 @@ function WatchRow({
           {isFinished
             ? doneAt !== null && `Finished ${formatCarrierDate(new Date(doneAt * 1000), false)}, kept until ${formatCarrierDate(keptUntil(doneAt), false)}`
             : `Alerts to ${w.email}, checked ${intervalLabel(w.pollIntervalSeconds).toLowerCase()}`}
-          {!isFinished && w.lastPolledAt && <TimeAgo date={new Date(w.lastPolledAt * 1000)} prefix=" (last " suffix=")" />}
+          {!isFinished && w.lastPolledAt && (
+            <TimeAgo
+              date={new Date(w.lastPolledAt * 1000)}
+              prefix={retrying ? " (last try, " : " (last "}
+              suffix={retrying ? ", got nothing; we’ll keep trying)" : ")"}
+            />
+          )}
         </div>
       </div>
       <div className="actions">

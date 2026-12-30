@@ -63,6 +63,7 @@ function serializeWatch(w: WatchRow) {
     lastEventDescription: w.last_event_description ?? null,
     estimatedDelivery: w.estimated_delivery,
     lastPolledAt: w.last_polled_at,
+    lastCheckFailed: w.poll_failures > 0,
     createdAt: w.created_at,
     completedAt: w.completed_at,
     pollIntervalSeconds: w.poll_interval_seconds,
