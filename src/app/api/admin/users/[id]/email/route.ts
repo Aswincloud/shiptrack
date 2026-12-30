@@ -38,10 +38,17 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     </div>
   `;
 
-  await sendEmail(
-    { RESEND_API_KEY: env.RESEND_API_KEY, RESEND_FROM: env.RESEND_FROM, APP_URL: env.APP_URL },
-    { to: target.email, subject: parsed.data.subject, html, text: parsed.data.message },
-  );
+  try {
+    await sendEmail(
+      { RESEND_API_KEY: env.RESEND_API_KEY, RESEND_FROM: env.RESEND_FROM, APP_URL: env.APP_URL },
+      { to: target.email, subject: parsed.data.subject, html, text: parsed.data.message },
+    );
+  } catch (err) {
+    // The mail provider refused or timed out. Say so, as force-reset does,
+    // instead of an unexplained 500 that the admin page can't describe.
+    console.error("admin email failed:", err instanceof Error ? err.message : err);
+    return NextResponse.json({ error: "send_failed", message: "The email could not be sent. Try again shortly." }, { status: 502 });
+  }
 
   return NextResponse.json({ status: "ok" });
 }

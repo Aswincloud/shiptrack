@@ -52,7 +52,18 @@ describe("deleting finished parcels", () => {
   });
 
   // A list of ids would run past D1's limit of 100 bound values per statement.
+  // SQLite in tests has no such limit, so enforce it here.
   it("clears a big backlog in one go", async () => {
+    const prepare = db.prepare.bind(db);
+    db.prepare = (sql: string) => {
+      const stmt = prepare(sql);
+      const bind = stmt.bind.bind(stmt);
+      stmt.bind = (...args: unknown[]) => {
+        if (args.length > 100) throw new Error("too many SQL variables");
+        return bind(...args);
+      };
+      return stmt;
+    };
     for (let i = 0; i < 150; i++) watch(`w${i}`, "account", "completed", 400);
     expect(await purge()).toBe(150);
     expect(left(`SELECT watch_id AS id FROM events`)).toEqual([]);

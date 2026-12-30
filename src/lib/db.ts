@@ -829,7 +829,9 @@ export async function purgeDeliveredWatches(
     { where: `user_id IS NULL AND +status = 'completed' AND +completed_at <= ?`, cutoff: now - keep.guestSeconds },
   ];
 
-  // Delete events explicitly — D1 doesn't enforce ON DELETE CASCADE unless
+  // Delete by condition, not by a list of ids: D1 allows 100 bound values per
+  // statement, so a list fails once more than 100 parcels are due.
+  // Events go explicitly: D1 doesn't enforce ON DELETE CASCADE unless
   // PRAGMA foreign_keys is on, which isn't guaranteed per-connection. The batch
   // is one transaction, so a watch never loses its history without going too.
   const results = await db.batch(

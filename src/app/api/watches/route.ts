@@ -33,7 +33,7 @@ import { signToken } from "@/lib/tokens";
 import { sendEmail, watchCreatedEmail, confirmEmail } from "@/lib/email";
 import { buildWaLink, formatPhoneForDisplay, linkMessageText, whatsappLinkingConfigured } from "@/lib/whatsapp";
 import { constantTimeEqualString } from "@aswincloud/auth";
-import { LIMITS, clientIp, take } from "@/lib/rate-limit";
+import { LIMITS, WATCH_CONFIRM_LIMITED, clientIp, take, takeWatchConfirmation } from "@/lib/rate-limit";
 import { count } from "@/lib/counts";
 
 export const dynamic = "force-dynamic";
@@ -272,6 +272,13 @@ export async function POST(req: NextRequest) {
   if (needsConfirmation && !mailConfigured) {
     // No way to deliver the confirmation, so the watch could never activate.
     return NextResponse.json({ error: "not_configured" }, { status: 503 });
+  }
+
+  // An account asking us to mail someone else's inbox. Guests were capped
+  // above; the cap on open watches doesn't bound this, since a watch can be
+  // cancelled and requested again.
+  if (needsConfirmation && userId && !(await takeWatchConfirmation(env.DB, userId, cleanedEmail))) {
+    return NextResponse.json(WATCH_CONFIRM_LIMITED, { status: 429 });
   }
 
   const id = crypto.randomUUID();

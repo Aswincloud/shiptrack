@@ -4,6 +4,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { displayStatus, tidyDescription } from "@/lib/status";
 import { statusChangeEmail } from "@/lib/email";
+import { emailResend } from "@/notifiers/email-resend";
 import { shouldNotifyWhatsapp } from "@/notifiers/whatsapp";
 import { getCarrier } from "@/carriers/registry";
 import { fixture, stubFetch } from "./helpers";
@@ -116,6 +117,40 @@ describe("alerts are unchanged", () => {
     for (const s of ["picked_up", "out_for_delivery", "delivered", "exception", "returned"]) expect(shouldNotifyWhatsapp(s, false)).toBe(true);
     for (const s of ["pending", "in_transit", "unknown"]) expect(shouldNotifyWhatsapp(s, false)).toBe(false);
     expect(shouldNotifyWhatsapp("pending", true)).toBe(true);
+  });
+
+  // A self-hosted copy's alerts used to send readers to shiptrack.aswincloud.com.
+  it("alert email links go to the site that sent it", async () => {
+    const sent: { html: string; text: string }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: { body: string }) => {
+      sent.push(JSON.parse(init.body));
+      return { ok: true, status: 200, text: async () => "" } as unknown as Response;
+    }));
+    try {
+      await emailResend.send(
+        { RESEND_API_KEY: "k", RESEND_FROM: "Parcels <a@parcels.example>", APP_URL: "https://parcels.example/" },
+        {
+          to: "owner@example.com",
+          watch: { carrier: "bluedart", tracking_number: "77612345678", label: null } as never,
+          oldStatus: null,
+          newStatus: "in_transit",
+          event: { timestamp: "2026-12-13T09:15:00Z", status: "in_transit", description: "Arrived at hub" },
+          unsubscribeUrl: "https://parcels.example/api/watches/unsubscribe?token=t",
+        },
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const { html, text } = sent[0];
+    expect(html).toContain('href="https://parcels.example/track/bluedart/77612345678"');
+    expect(html).toContain('href="https://parcels.example/dashboard"');
+    expect(html).toContain('href="https://parcels.example/faq"');
+    expect(text).toContain("Track: https://parcels.example/track/bluedart/77612345678");
+    expect(html + text).not.toContain("shiptrack.aswincloud.com");
+    // Without a usable address the hosted site is still the fallback.
+    const base = { trackingNumber: "77612345678", carrier: "bluedart", label: null, unsubscribeUrl: "https://x/u", oldStatus: null, newStatus: "in_transit", description: "Arrived" };
+    expect(statusChangeEmail(base).html).toContain('href="https://shiptrack.aswincloud.com/track/bluedart/77612345678"');
+    expect(statusChangeEmail({ ...base, appUrl: 'javascript:alert(1)//"' }).html).toContain('href="https://shiptrack.aswincloud.com/track/');
   });
 
   it("email subject uses the scan's label; pill colour still follows the status", () => {

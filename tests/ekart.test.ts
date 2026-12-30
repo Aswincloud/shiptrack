@@ -34,6 +34,19 @@ describe("ekart parser", () => {
     expect(ofd?.status).toBe("out_for_delivery");
   });
 
+  it("skips entries that aren't scans instead of failing the lookup", async () => {
+    const reply = JSON.parse(fixture("ekart", "delivered.json")) as Record<string, { shipmentTrackingDetails: unknown[] }>;
+    const feed = reply.FMPP4307095480;
+    const real = feed.shipmentTrackingDetails.length;
+    feed.shipmentTrackingDetails.splice(1, 0, null, { statusDetails: 7, city: 7 }, "oops");
+    (feed.shipmentTrackingDetails[0] as { city: unknown }).city = 42;
+    stubFetch([pageResponse, { body: JSON.stringify(reply) }]);
+    const r = await ekart.track("FMPP4307095480");
+    expect(r.status).toBe("delivered");
+    expect(r.events).toHaveLength(real);
+    expect(r.events[0].location).toBeUndefined();
+  });
+
   it("treats an empty {} response as not_found", async () => {
     stubFetch([pageResponse, { body: fixture("ekart", "notfound.json") }]);
     await expect(ekart.track("FMPP0000000000")).rejects.toMatchObject({ code: "not_found" });

@@ -40,6 +40,15 @@ export const LIMITS = {
   whatsappOtpPerUser: { max: 5, windowSec: 24 * 60 * 60 },
   whatsappOtpPerPhone: { max: 5, windowSec: 24 * 60 * 60 },
   whatsappOtpPerGuestIp: { max: 5, windowSec: 24 * 60 * 60 },
+  // Confirmation links mailed because a signed-in account pointed a watch at
+  // an address that isn't its own. The cap on open watches doesn't bound
+  // these: the same watch can be repointed over and over, and a watch can be
+  // cancelled and requested again. Per address it is the guests' figure
+  // (MAX_GUEST_WATCHES_PER_EMAIL_PER_DAY), counted across every account so
+  // several accounts can't add up; per account it is far above what anyone
+  // setting up alerts for family needs.
+  watchConfirmPerAddress: { max: 5, windowSec: 24 * 60 * 60 },
+  watchConfirmPerUser: { max: 20, windowSec: 60 * 60 },
 } satisfies Record<string, Limit>;
 
 /** Events for `key` in the current window. */
@@ -133,6 +142,24 @@ export async function reserveAttempt(
   }
   return release;
 }
+
+/**
+ * Whether `userId` may have one more watch-confirmation link mailed to
+ * `email` (someone else's address) right now; takes the slot if so. Its own
+ * keys, not the `send:email:` budget of sign-up and password-reset mail, so
+ * an account can't use watches to block a stranger's reset emails.
+ */
+export function takeWatchConfirmation(db: D1Database, userId: string, email: string): Promise<boolean> {
+  return takeAll(db, [
+    [`watch-confirm:user:${userId}`, LIMITS.watchConfirmPerUser],
+    [`watch-confirm:email:${email.toLowerCase()}`, LIMITS.watchConfirmPerAddress],
+  ]);
+}
+
+export const WATCH_CONFIRM_LIMITED = {
+  error: "rate_limited",
+  message: "Too many confirmation emails have gone to that address or from your account. Try again later, or use your own address.",
+} as const;
 
 /** The two limits every password check shares: per targeted account and per caller. */
 export function passwordGuessLimits(req: NextRequest | Request, email: string): [string, Limit][] {

@@ -63,3 +63,18 @@ export async function getEnvAsync(): Promise<AppEnv | null> {
     return null;
   }
 }
+
+/**
+ * The Worker's waitUntil, for work that should finish after the response has
+ * gone (an email whose sending time would otherwise show in how long the
+ * reply took). Undefined where there is no Worker context to keep alive;
+ * callers then do the work before answering.
+ */
+export function getWaitUntil(): ((promise: Promise<unknown>) => void) | undefined {
+  try {
+    const { ctx } = getCloudflareContext();
+    return typeof ctx?.waitUntil === "function" ? ctx.waitUntil.bind(ctx) : undefined;
+  } catch {
+    return undefined;
+  }
+}

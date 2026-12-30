@@ -53,6 +53,7 @@ export async function POST(req: NextRequest) {
           location: "Puducherry",
           timestamp: "29 May 11:01 AM",
           unsubscribeUrl: unsub,
+          appUrl: env.APP_URL,
         }),
     },
     { type: "otp", render: () => otpEmail({ code: "428193", ttlMinutes: 10 }) },

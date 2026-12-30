@@ -90,7 +90,7 @@ function WatchRow({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const reply = (await res.json().catch(() => ({}))) as { pendingConfirmation?: boolean; error?: string };
+      const reply = (await res.json().catch(() => ({}))) as { pendingConfirmation?: boolean; error?: string; message?: string };
       if (!res.ok) {
         // A refused save used to leave the row sitting in edit mode with no
         // word of why, and a dropped connection left the button on "…" for good.
@@ -99,7 +99,9 @@ function WatchRow({
             ? "Check the email address and try again."
             : reply.error === "send_failed"
               ? "Saved, but the confirmation email to that address couldn't be sent. Save again to retry."
-              : "Couldn't save. Try again.",
+              : reply.error === "rate_limited" && reply.message
+                ? reply.message
+                : "Couldn't save. Try again.",
         );
         return;
       }

@@ -49,19 +49,49 @@ export function looksLikeApiKey(value: string): boolean {
   return KEY_RE.test(value);
 }
 
+/** Make a key, whatever the account already has. Routes use createApiKeyUnderCap. */
 export async function createApiKey(
   db: D1Database,
   userId: string,
   name: string,
 ): Promise<{ key: string; summary: ApiKeySummary }> {
+  const made = await insertApiKey(db, userId, name, Number.MAX_SAFE_INTEGER);
+  if (!made) throw new Error("createApiKey: insert changed no rows");
+  return made;
+}
+
+/**
+ * Make a key, unless the account already has MAX_API_KEYS_PER_USER active
+ * ones: then null. The count and the insert are one statement, so a burst of
+ * parallel requests can't each see room and all get a key.
+ */
+export function createApiKeyUnderCap(
+  db: D1Database,
+  userId: string,
+  name: string,
+): Promise<{ key: string; summary: ApiKeySummary } | null> {
+  return insertApiKey(db, userId, name, MAX_API_KEYS_PER_USER);
+}
+
+async function insertApiKey(
+  db: D1Database,
+  userId: string,
+  name: string,
+  cap: number,
+): Promise<{ key: string; summary: ApiKeySummary } | null> {
   const prefix = randomBase62(8);
   const key = `${API_KEY_PREFIX}${prefix}${randomBase62(32)}`;
   const now = Math.floor(Date.now() / 1000);
   const id = crypto.randomUUID();
-  await db
-    .prepare(`INSERT INTO api_keys (id, user_id, name, prefix, key_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
-    .bind(id, userId, name, prefix, await hashApiKey(key), now)
+  const res = await db
+    .prepare(
+      `INSERT INTO api_keys (id, user_id, name, prefix, key_hash, created_at)
+       SELECT ?, ?, ?, ?, ?, ?
+        WHERE (SELECT COUNT(*) FROM api_keys WHERE user_id = ? AND revoked_at IS NULL) < ?`,
+    )
+    .bind(id, userId, name, prefix, await hashApiKey(key), now, userId, cap)
     .run();
+  if ((res.meta?.changes ?? 0) === 0) return null;
   return { key, summary: { id, name, prefix, created_at: now, last_used_at: null, revoked_at: null } };
 }
 

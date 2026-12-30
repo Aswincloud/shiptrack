@@ -28,8 +28,15 @@ function monthIndex(word: string): number | undefined {
   return full >= 0 ? full : undefined;
 }
 
-function fromIst(y: number, mo: number, d: number, h = 0, mi = 0, s = 0): number {
-  return Date.UTC(y, mo, d, h, mi, s) - IST_OFFSET_MIN * 60_000;
+// Null for a date or time that doesn't exist ("31-02-2026", "25:61"). Date.UTC
+// would roll those over into a real but different moment (3 March, 2:01 the
+// next morning), and the page would show that with full confidence; null lets
+// the caller fall back to the carrier's own text, as for any unreadable date.
+function fromIst(y: number, mo: number, d: number, h = 0, mi = 0, s = 0): Date | null {
+  if (mo < 0 || mo > 11 || h > 23 || mi > 59 || s > 59) return null;
+  // Day 0 of the next month is the last day of this one.
+  if (d < 1 || d > new Date(Date.UTC(y, mo + 1, 0)).getUTCDate()) return null;
+  return new Date(Date.UTC(y, mo, d, h, mi, s) - IST_OFFSET_MIN * 60_000);
 }
 
 function applyMeridiem(h: number, ampm?: string): number {
@@ -66,24 +73,24 @@ export function parseCarrierDate(raw: string | undefined | null): Date | null {
     return Number.isFinite(t) ? new Date(t) : null;
   }
   if ((m = s.match(RE_ISO_NAIVE))) {
-    return new Date(fromIst(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], m[6] ? +m[6] : 0));
+    return fromIst(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], m[6] ? +m[6] : 0);
   }
   if ((m = s.match(RE_YMD))) {
-    return new Date(fromIst(+m[1], +m[2] - 1, +m[3], applyMeridiem(+(m[4] ?? 0), m[7]), +(m[5] ?? 0), +(m[6] ?? 0)));
+    return fromIst(+m[1], +m[2] - 1, +m[3], applyMeridiem(+(m[4] ?? 0), m[7]), +(m[5] ?? 0), +(m[6] ?? 0));
   }
   if ((m = s.match(RE_DMY_NUM))) {
-    return new Date(fromIst(+m[3], +m[2] - 1, +m[1], applyMeridiem(+(m[4] ?? 0), m[7]), +(m[5] ?? 0), +(m[6] ?? 0)));
+    return fromIst(+m[3], +m[2] - 1, +m[1], applyMeridiem(+(m[4] ?? 0), m[7]), +(m[5] ?? 0), +(m[6] ?? 0));
   }
   if ((m = s.match(RE_DMY_MON))) {
     // "Sep", "Sept" or the full name ("09 October 2026", Blue Dart's expected date).
     const mo = monthIndex(m[2]);
     if (mo === undefined) return null;
-    return new Date(fromIst(+m[3], mo, +m[1], applyMeridiem(+(m[4] ?? 0), m[7]), +(m[5] ?? 0), +(m[6] ?? 0)));
+    return fromIst(+m[3], mo, +m[1], applyMeridiem(+(m[4] ?? 0), m[7]), +(m[5] ?? 0), +(m[6] ?? 0));
   }
   if ((m = s.match(RE_MDY_MON))) {
     const mo = monthIndex(m[1]);
     if (mo === undefined) return null;
-    return new Date(fromIst(+m[3], mo, +m[2], applyMeridiem(+(m[4] ?? 0), m[7]), +(m[5] ?? 0), +(m[6] ?? 0)));
+    return fromIst(+m[3], mo, +m[2], applyMeridiem(+(m[4] ?? 0), m[7]), +(m[5] ?? 0), +(m[6] ?? 0));
   }
   return null;
 }

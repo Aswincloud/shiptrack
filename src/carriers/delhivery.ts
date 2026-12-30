@@ -54,6 +54,9 @@ function mapStatus(statusType: string | undefined, status: string | undefined): 
   // Delhivery exposes a coarse "StatusType" (UD = undelivered/in-transit, DL =
   // delivered, RT = RTO/returned, PU = pickup) plus a free-text Status. Use
   // both, preferring the explicit code.
+  // The public feed is someone else's JSON; a field that isn't text is no status.
+  if (typeof statusType !== "string") statusType = undefined;
+  if (typeof status !== "string") status = undefined;
   const code = (statusType ?? "").toUpperCase();
   // "DL" closes the shipment either way: Delhivery also reports a return that
   // reached the seller as DL, with Status "RTO". Only the text tells them apart.
@@ -238,8 +241,12 @@ function parsePublicEvents(d: PublicShipment): TrackingEvent[] {
   // trackingStates groups scans by state label, oldest state first. The scans
   // themselves usually carry no date on this feed; keep them anyway for the
   // location and remark, with an empty timestamp the UI renders as blank.
-  for (const state of d.trackingStates ?? []) {
-    for (const sc of state.scans ?? []) {
+  // An entry that isn't a state or a scan is skipped: one bad row must not
+  // cost the visitor the rest of the history.
+  for (const state of Array.isArray(d.trackingStates) ? d.trackingStates : []) {
+    if (!state || typeof state !== "object") continue;
+    for (const sc of Array.isArray(state.scans) ? state.scans : []) {
+      if (!sc || typeof sc !== "object") continue;
       const description = sc.scanNslRemark || sc.scan;
       if (!description) continue;
       events.push({
@@ -257,7 +264,7 @@ function parsePublicEvents(d: PublicShipment): TrackingEvent[] {
   // the same thing, in which case that scan is the same event without a date.
   const st = d.status;
   const description = st?.instructions || st?.status;
-  if (st?.statusDateTime && description) {
+  if (typeof st?.statusDateTime === "string" && st.statusDateTime && typeof description === "string" && description) {
     const last = events[events.length - 1];
     if (last && last.description === description) {
       last.timestamp = st.statusDateTime;
@@ -306,8 +313,11 @@ async function trackViaPublic(cleaned: string): Promise<TrackingResult> {
   }
 
   // Unknown or aged-out AWBs come back 200 with an empty data array.
+  if (body.data !== undefined && body.data !== null && !Array.isArray(body.data)) {
+    throw new CarrierError("Delhivery returned an unreadable response.", "upstream_error", 502);
+  }
   const d = body.data?.[0];
-  if (!d) throw new CarrierError("Tracking number not found", "not_found", 404);
+  if (!d || typeof d !== "object") throw new CarrierError("Tracking number not found", "not_found", 404);
 
   const events = parsePublicEvents(d);
   return {
