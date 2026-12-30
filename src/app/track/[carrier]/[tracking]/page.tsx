@@ -12,6 +12,7 @@ import { formatEta, formatEventTime } from "@/lib/dates";
 import { readLook } from "@/lib/look";
 import { ClassicTrack } from "@/app/classic/ClassicTrack";
 import { count, lookupFailure } from "@/lib/counts";
+import { noteCourier } from "@/lib/courier-health";
 import { ParcelAnswer } from "@/app/components/ParcelAnswer";
 import { ParcelDetails } from "@/app/components/ParcelDetails";
 import { KeepChatClear } from "@/app/components/KeepChatClear";
@@ -40,11 +41,13 @@ const lookup = cache(
     try {
       const result = await carrier.track(tracking, trackOptionsFromEnv(env));
       await count(env?.DB, "lookup_ok", carrier.id);
+      await noteCourier(env?.DB, "lookup_ok", carrier.id);
       return { result, error: null };
     } catch (err) {
       const error = err instanceof CarrierError ? err.code : "error";
       const failure = lookupFailure(error);
       if (failure) await count(env?.DB, failure, carrier.id);
+      await noteCourier(env?.DB, failure, carrier.id);
       return { result: null, error };
     }
   },

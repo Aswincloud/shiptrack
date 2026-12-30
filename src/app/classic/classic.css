@@ -258,3 +258,4 @@
 @media (prefers-reduced-motion: reduce) {
   :root[data-look="classic"] .skeleton { animation: none; }
 }
+:root[data-look="classic"] .courier-notice { background: #1e293b; font-size: 14px; }

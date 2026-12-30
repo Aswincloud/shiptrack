@@ -4,8 +4,10 @@ import Script from "next/script";
 import { Anek_Latin, Inter } from "next/font/google";
 import { getEnvAsync } from "@/lib/env";
 import { readSessionFromCookies } from "@/lib/auth";
+import { couriersDown } from "@/lib/courier-health";
 import { readLook } from "@/lib/look";
 import { ClassicHeader } from "./classic/ClassicHeader";
+import { CourierNotice } from "./components/CourierNotice";
 import { LookSwitch } from "./components/LookSwitch";
 import "./globals.css";
 import "./classic/classic.css";
@@ -115,15 +117,17 @@ export async function generateViewport(): Promise<Viewport> {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const env = await getEnvAsync();
-  const signedIn = env?.DB && env?.TOKEN_SECRET
-    ? !!(await readSessionFromCookies(env.TOKEN_SECRET))
-    : false;
+  const [signedIn, down] = await Promise.all([
+    env?.DB && env?.TOKEN_SECRET ? readSessionFromCookies(env.TOKEN_SECRET).then((s) => !!s) : false,
+    couriersDown(env?.DB),
+  ]);
 
   const look = await readLook();
 
   return (
     <html lang="en" className={`${anek.variable} ${inter.variable}`} data-look={look}>
       <body>
+        <CourierNotice down={down} />
         {look === "classic" ? (
           <ClassicHeader signedIn={signedIn} />
         ) : (
