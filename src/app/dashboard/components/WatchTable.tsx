@@ -187,7 +187,13 @@ function WatchRow({
           {isFinished
             ? doneAt !== null && `Finished ${formatCarrierDate(new Date(doneAt * 1000), false)}, kept until ${formatCarrierDate(keptUntil(doneAt), false)}`
             : `Alerts to ${w.email}, checked ${intervalLabel(w.pollIntervalSeconds).toLowerCase()}`}
-          {!isFinished && w.lastPolledAt && <TimeAgo date={new Date(w.lastPolledAt * 1000)} prefix=" (last " suffix=")" />}
+          {!isFinished && w.lastPolledAt && (
+            <TimeAgo
+              date={new Date(w.lastPolledAt * 1000)}
+              prefix={w.lastCheckFailed ? " (last try, " : " (last "}
+              suffix={w.lastCheckFailed ? ", got nothing; we’ll keep trying)" : ")"}
+            />
+          )}
         </div>
       </div>
       <div className="actions">

@@ -1,7 +1,9 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { DatabaseSync } from "node:sqlite";
 import type { D1Database } from "@cloudflare/workers-types";
-import { listDueWatches, markPolled, MAX_POLL_BACKOFF_SECONDS, POLL_TICK_GRACE_SECONDS } from "@/lib/db";
+import { getWatch, listDueWatches, markPolled, MAX_POLL_BACKOFF_SECONDS, POLL_TICK_GRACE_SECONDS } from "@/lib/db";
+import { processWatch } from "../workers/poller/index";
+import { fixture } from "./helpers";
 import { makeSqliteD1 } from "./sqlite-d1";
 
 let sqlite: DatabaseSync;
@@ -62,5 +64,40 @@ describe("poll backoff for failing watches", () => {
     await markPolled(db, "w", { pollOutcome: "ok" });
     sqlite.prepare(`UPDATE watches SET last_polled_at = ? WHERE id = 'w'`).run(NOW - HOUR);
     expect(await dueIds()).toEqual(["w"]);
+  });
+
+  // Two failures in an outage and one more just after it once left a parcel
+  // unchecked for two hours while its courier had it out for delivery.
+  it("only halves the pace while the courier isn't answering, however long that lasts", async () => {
+    watch("w", 15 * 60, 0, 0);
+    for (let i = 0; i < 20; i++) await markPolled(db, "w", { pollOutcome: "unreachable" });
+    const polled = (ago: number) => sqlite.prepare(`UPDATE watches SET last_polled_at = ? WHERE id = 'w'`).run(NOW - ago);
+    polled(15 * 60);
+    expect(await dueIds()).toEqual([]);
+    polled(30 * 60);
+    expect(await dueIds()).toEqual(["w"]);
+  });
+
+  it("doesn't forget that a number was unknown because the courier then went quiet", async () => {
+    watch("w", 15 * 60, 6, 0);
+    await markPolled(db, "w", { pollOutcome: "unreachable" });
+    expect(sqlite.prepare(`SELECT poll_failures n FROM watches`).get()).toMatchObject({ n: 6 });
+  });
+
+  it("tells the two apart when polling", async () => {
+    const failures = () => (sqlite.prepare(`SELECT poll_failures n FROM watches WHERE id = 'w'`).get() as { n: number }).n;
+    watch("w", 15 * 60, 1, 0);
+    sqlite.exec(`UPDATE watches SET carrier = 'tpc', tracking_number = 'PON8334106'`);
+    const poll = async (reply: () => Response) => {
+      vi.stubGlobal("fetch", async () => reply());
+      await processWatch({ DB: db, TOKEN_SECRET: "x".repeat(32), RESEND_API_KEY: "k", RESEND_FROM: "a@b.c", APP_URL: "https://s.example" }, (await getWatch(db, "w"))!);
+    };
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await poll(() => new Response("", { status: 522 }));
+    expect(failures()).toBe(1);
+    await poll(() => new Response(fixture("tpc", "notfound.txt")));
+    expect(failures()).toBe(2);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 });

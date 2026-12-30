@@ -773,9 +773,12 @@ export async function markPolled(
     // polling but is distinct from a user-initiated cancellation.
     complete?: boolean;
     // "ok" resets the failure counter, "failed" bumps it (and so the backoff).
+    // "unreachable" means the courier had trouble, which says nothing about this
+    // parcel: ask half as often, but never less because of it. Doubling here
+    // left a parcel unchecked for hours after its courier was back.
     // Omit to leave the counter alone — e.g. the poller bundle doesn't know
     // the carrier yet, which is a deploy gap, not a carrier failure.
-    pollOutcome?: "ok" | "failed";
+    pollOutcome?: "ok" | "failed" | "unreachable";
   } = {},
 ): Promise<void> {
   const now = Math.floor(Date.now() / 1000);
@@ -785,6 +788,8 @@ export async function markPolled(
     fields.push("poll_failures = 0");
   } else if (updates.pollOutcome === "failed") {
     fields.push("poll_failures = poll_failures + 1");
+  } else if (updates.pollOutcome === "unreachable") {
+    fields.push("poll_failures = MAX(poll_failures, 1)");
   }
   if (updates.lastKnownStatus !== undefined) {
     fields.push("last_known_status = ?");

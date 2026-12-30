@@ -102,14 +102,16 @@ export async function processWatch(env: Env, w: WatchRow): Promise<void> {
     await noteCourier(env.DB, "poll_ok", carrier.id);
   } catch (err) {
     const code = err instanceof CarrierError ? err.code : "unknown";
-    if (lookupFailure(code) === "lookup_error") await count(env.DB, "poll_error", carrier.id);
-    await noteCourier(env.DB, lookupFailure(code), carrier.id);
-    // Bump poll_failures so listDueWatches() backs this watch off exponentially
-    // (up to 24h at the 15-minute minimum) instead of re-fetching every tick.
+    const failure = lookupFailure(code);
+    if (failure === "lookup_error") await count(env.DB, "poll_error", carrier.id);
+    await noteCourier(env.DB, failure, carrier.id);
+    // A number the courier doesn't know backs off exponentially (up to 24h at
+    // the 15-minute minimum) instead of being fetched every tick. A courier
+    // that isn't answering only halves the pace: see markPolled().
     console.warn(
-      `poll failed for ${w.id} (${w.carrier}/${w.tracking_number}): ${code} — failure #${w.poll_failures + 1}, backing off`,
+      `poll failed for ${w.id} (${w.carrier}/${w.tracking_number}): ${code}, backing off`,
     );
-    await markPolled(env.DB, w.id, { pollOutcome: "failed" });
+    await markPolled(env.DB, w.id, { pollOutcome: failure === "lookup_error" ? "unreachable" : "failed" });
     return;
   }
 

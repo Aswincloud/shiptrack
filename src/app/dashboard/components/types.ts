@@ -10,6 +10,8 @@ export interface ClientWatch {
   lastEventDescription: string | null;
   estimatedDelivery: string | null;
   lastPolledAt: number | null;
+  // That check got no usable answer; the next one comes later than usual.
+  lastCheckFailed?: boolean;
   createdAt: number;
   completedAt: number | null;
   pollIntervalSeconds: number;
