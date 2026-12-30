@@ -129,11 +129,12 @@ describe("the poller asking whether it's back", () => {
 });
 
 describe("the notice", () => {
-  const text = (...ids: string[]) =>
-    renderToStaticMarkup(createElement(CourierNotice, { down: ids.map((carrier) => ({ carrier, since: START / 1000 })) })).replace(/<[^>]+>/g, "");
+  const html = (...ids: string[]) => renderToStaticMarkup(createElement(CourierNotice, { down: ids.map((carrier) => ({ carrier, since: START / 1000 })) }));
   it("names the couriers, and isn't there when all is well", () => {
-    expect(text()).toBe("");
-    expect(text("stcourier")).toBe("We can’t reach ST Courier right now (since 30 Dec, 12:15 pm). Alerts will carry on once it’s back.");
-    expect(text("stcourier", "tpc", "akr")).toBe("We can’t reach ST Courier, The Professional Couriers and AKR Express right now. Alerts will carry on once they’re back.");
+    expect(html()).toBe("");
+    expect(html("stcourier")).toContain("<strong>We can’t reach ST Courier right now</strong> (since 30 Dec, 12:15 pm). Alerts will carry on once it’s back.");
+    expect(html("stcourier", "tpc", "akr")).toContain(
+      "<strong>We can’t reach ST Courier, The Professional Couriers and AKR Express right now</strong>. Alerts will carry on once they’re back.",
+    );
   });
 });
