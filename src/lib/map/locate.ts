@@ -142,8 +142,22 @@ const LANDMARKS = [
   "Srinagar", "Amritsar", "Dehradun", "Bhubaneswar", "Raipur", "Ranchi", "Visakhapatnam", "Vijayawada", "Kochi", "Coimbatore", "Madurai",
   "Tiruchirappalli", "Mangaluru", "Hubballi", "Surat", "Indore", "Varanasi", "Jodhpur", "Thiruvananthapuram", "Pune", "Salem",
 ];
+export interface Label {
+  name: string;
+  x: number;
+  y: number;
+}
+let every: Label[] | undefined;
+/** Every town in the list, biggest first, for a map zoomed in. */
+export function allTowns(): Label[] {
+  every ??= [...towns().values()].flat().sort((a, b) => b.people - a.people).map((t) => {
+    const [x, y] = project(t.lon, t.lat);
+    return { name: t.name, x, y };
+  });
+  return every;
+}
 /** Big cities to get one's bearings by, best known first. */
-export function landmarks(): { name: string; x: number; y: number }[] {
+export function landmarks(): Label[] {
   return LANDMARKS.flatMap((name) => {
     const t = named(name)[0];
     if (!t) return [];

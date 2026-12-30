@@ -11,5 +11,5 @@ const Drawing = dynamic(() => import("./RouteMapDrawing"), { ssr: false, loading
 /** The journey on a map, for a parcel seen in at least two places. */
 export function RouteMap({ result }: { result: TrackingResult }) {
   const towns = routeOf(result).filter((n) => n.name !== "Delivery" && n.name !== "Delivered");
-  return towns.length < 2 ? null : <Drawing result={result} />;
+  return towns.length < 2 ? null : <Drawing key={`${result.carrier} ${result.trackingNumber}`} result={result} />;
 }
