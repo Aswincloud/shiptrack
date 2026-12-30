@@ -83,11 +83,17 @@ function samePlace(a: string, b: string): boolean {
  * "Ahmedabad"), so that must not be read as having got there.
  */
 function headingTo(ev: TrackingEvent): string | undefined {
-  const [, to] = (ev.location ?? "").split(ARROW);
-  if (to) return tidyPlace(to);
+  // ST Courier names the round, not just the place: "KOTTAKUPPAM -VAN DELIVERY".
+  if ((ev.location ?? "").split(ARROW)[1]) return sentTo(ev)?.replace(/ van delivery$/i, "");
   const m = ev.description.match(/^\s*d[ei]spatched to (.+)$/i);
   return m ? tidyPlace(m[1]) : undefined;
 }
+
+/** The "to" half of a location that gives both ("Pondicherry hub, TN -to- KOTTAKUPPAM, TN"). */
+export function sentTo(ev: TrackingEvent): string | undefined {
+  return tidyPlace((ev.location ?? "").split(ARROW)[1]);
+}
+
 function scanPlace(ev: TrackingEvent): string | undefined {
   const at = tidyPlace(ev.location);
   if (at && /^\s*d[ei]spatched to /i.test(ev.description)) {

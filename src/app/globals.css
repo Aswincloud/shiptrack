@@ -377,6 +377,7 @@ h1, h2, h3 {
 .stops > li:not(:last-child)::after { content: ""; position: absolute; left: 5px; top: 20px; bottom: -7px; width: 3px; background: var(--border); }
 .stops h3 { margin: 0; font-size: 19px; font-weight: 700; }
 .scan { display: grid; grid-template-columns: 138px minmax(0, 1fr); gap: 14px; margin-top: 5px; }
+.scan .to { color: var(--muted); }
 .scan time, .scan .when { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 20px; }

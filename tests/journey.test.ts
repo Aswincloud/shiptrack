@@ -163,6 +163,11 @@ describe("routeOf", () => {
     expect(line(s)).toBe("Rasipuram New Bus Stand > Namakkal* > Pondicherry? > Delivery?");
     expect(routeOf(s)[1].left).toBe(true);
   });
+  it("names the town, not ST Courier's van round", () => {
+    const s = ship("in_transit", [ev("Processed & Forwarded to Hub", "Namakkal hub, TN -to- Pondicherry hub, TN"), ev("Processed & Forwarded to Service Center", "Pondicherry hub, TN -to- KOTTAKUPPAM -VAN DELIVERY, TN")], "TNPDY");
+    expect(headline(s)).toBe("On the way to Kottakuppam");
+    expect(line(s)).toBe("Namakkal > Pondicherry* > Kottakuppam? > Delivery?");
+  });
 });
 
 it("groups scans without losing or reordering any, for every courier fixture", async () => {
