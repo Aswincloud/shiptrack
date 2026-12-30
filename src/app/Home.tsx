@@ -145,7 +145,7 @@ export function Home() {
       if (hit && hit.ok) {
         setResult(hit.result);
         setResolvedCarrier(hit.carrier);
-        rememberParcel({ carrier: hit.carrier, tracking: hit.result.trackingNumber, answer: headline(hit.result), at: Date.now() });
+        rememberParcel({ carrier: hit.result.carrier, tracking: hit.result.trackingNumber, answer: headline(hit.result), at: Date.now() });
         // Make the lookup addressable: refresh/back/share keeps the result.
         // An auto-detected hit keeps "auto" in the URL, so a refresh shows the
         // picker as the user left it rather than switched to the match.
@@ -400,7 +400,7 @@ export function Home() {
             }
           />
         )}
-        {!fresh && !loading && <RecentParcels current={result ? { carrier: resolvedCarrier ?? result.carrier, tracking: result.trackingNumber } : undefined} onPick={lookAgain} />}
+        {!fresh && !loading && <RecentParcels current={result ? { carrier: result.carrier, tracking: result.trackingNumber } : undefined} onPick={lookAgain} />}
       </main>
     </>
   );
