@@ -24,6 +24,8 @@ import { whatsappMeta, shouldNotifyWhatsapp } from "../../src/notifiers/whatsapp
 import { CarrierError, trackOptionsFromEnv } from "../../src/carriers/types";
 import { clearOlderRetry, queueEmailRetry, retryFailedEmails } from "./email-retry";
 import { dailySelfCheck } from "./self-check";
+import { recheckFailingCouriers } from "./courier-recheck";
+import { noteCourier } from "../../src/lib/courier-health";
 import { count, lookupFailure, purgeOldCounts } from "../../src/lib/counts";
 import { ACCOUNT_KEEP_SECONDS, GUEST_KEEP_SECONDS } from "../../src/lib/retention";
 
@@ -97,9 +99,11 @@ export async function processWatch(env: Env, w: WatchRow): Promise<void> {
   try {
     result = await carrier.track(w.tracking_number, trackOptionsFromEnv(env));
     await count(env.DB, "poll_ok", carrier.id);
+    await noteCourier(env.DB, "poll_ok", carrier.id);
   } catch (err) {
     const code = err instanceof CarrierError ? err.code : "unknown";
     if (lookupFailure(code) === "lookup_error") await count(env.DB, "poll_error", carrier.id);
+    await noteCourier(env.DB, lookupFailure(code), carrier.id);
     // Bump poll_failures so listDueWatches() backs this watch off exponentially
     // (up to 24h at the 15-minute minimum) instead of re-fetching every tick.
     console.warn(
@@ -346,6 +350,11 @@ export default {
     // Couriers and relay still working? Once a day; mails the admins if not.
     ctx.waitUntil(
       dailySelfCheck(env, now).catch((e) => console.error("self-check failed:", e instanceof Error ? e.message : e)),
+    );
+
+    // Is a courier that wasn't answering back? Clears the notice on the site.
+    ctx.waitUntil(
+      recheckFailingCouriers(env).catch((e) => console.error("courier recheck failed:", e instanceof Error ? e.message : e)),
     );
 
     // Alert emails that failed earlier, before this run's own, so an older

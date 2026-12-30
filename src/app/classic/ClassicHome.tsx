@@ -15,6 +15,7 @@ import { Timeline } from "./Timeline";
 import { ResultMeta } from "./ResultMeta";
 import { ShareButton } from "../components/ShareButton";
 import { CopyButton } from "../components/CopyButton";
+import { lookupDone } from "../components/CourierNotice";
 import { ResultSkeleton } from "./ResultSkeleton";
 import { IntervalPicker } from "../components/IntervalPicker";
 import { WatchRequestForm } from "./WatchRequestForm";
@@ -190,6 +191,7 @@ export function ClassicHome() {
       setError({ msg: err instanceof Error ? err.message : "Network error", retry: true });
     } finally {
       setLoading(false);
+      lookupDone();
     }
   }, []);
 
