@@ -74,7 +74,7 @@ export function DashboardClient({
         ) : activeWatches.length === 0 ? (
           <div style={cardStyle}>
             <strong style={{ fontSize: 19 }}>Nothing on the way</strong>
-            <p style={{ color: "var(--muted)", margin: "4px 0 0" }}>Parcels that have finished are below for a week.</p>
+            <p style={{ color: "var(--muted)", margin: "4px 0 0" }}>Your finished parcels are below. Delivered ones stay for a year.</p>
           </div>
         ) : (
           <WatchTable

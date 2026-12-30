@@ -25,6 +25,7 @@ import { CarrierError, trackOptionsFromEnv } from "../../src/carriers/types";
 import { clearOlderRetry, queueEmailRetry, retryFailedEmails } from "./email-retry";
 import { dailySelfCheck } from "./self-check";
 import { count, lookupFailure, purgeOldCounts } from "../../src/lib/counts";
+import { ACCOUNT_KEEP_SECONDS, GUEST_KEEP_SECONDS } from "../../src/lib/retention";
 
 interface Env {
   DB: D1Database;
@@ -52,8 +53,6 @@ const BATCH_SIZE = 50;
 // rate-limited, and one 429 then fails every watch in the batch.
 const MAX_CONCURRENCY_PER_CARRIER = 5;
 const TERMINAL = new Set(["delivered", "returned"]);
-// Delivered/returned watches are purged this long after completion.
-const PURGE_GRACE_SECONDS = 7 * 24 * 60 * 60;
 
 async function sha256Hex(input: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
@@ -306,10 +305,10 @@ export default {
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     const now = Math.floor(Date.now() / 1000);
 
-    // Sweep delivered/returned watches past their grace window. Best-effort —
+    // Sweep delivered/returned watches we no longer keep. Best-effort —
     // a failure here must never block the polling run.
     ctx.waitUntil(
-      purgeDeliveredWatches(env.DB, now, PURGE_GRACE_SECONDS)
+      purgeDeliveredWatches(env.DB, now, { accountSeconds: ACCOUNT_KEEP_SECONDS, guestSeconds: GUEST_KEEP_SECONDS })
         .then((n) => {
           if (n > 0) console.log(`purged ${n} delivered watches`);
         })

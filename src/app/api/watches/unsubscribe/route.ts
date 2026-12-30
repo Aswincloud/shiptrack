@@ -39,7 +39,7 @@ async function lookup(req: NextRequest): Promise<Lookup> {
 
   const watch = await getWatch(e.DB, watchId);
   if (!watch) {
-    // Delivered watches are purged a week after completion; an old email's link
+    // Delivered watches are purged in time (lib/retention.ts); an old email's link
     // then points at nothing, which for the reader means the same as "stopped".
     return { response: htmlPage("Alerts already stopped", "<p>There are no alerts left to stop for this shipment.</p>", 404) };
   }

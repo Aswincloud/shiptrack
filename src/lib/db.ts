@@ -812,27 +812,35 @@ export async function markPolled(
     .run();
 }
 
-// Permanently delete watches that completed (delivered/returned) more than
-// `graceSeconds` ago, along with their events. Returns the number removed.
+// Permanently delete watches that completed (delivered/returned) longer ago than
+// they are kept for, along with their events. A watch on an account and one
+// requested by a guest are kept for different times (see src/lib/retention.ts).
+// Returns the number removed.
 export async function purgeDeliveredWatches(
   db: D1Database,
   now: number,
-  graceSeconds: number,
+  keep: { accountSeconds: number; guestSeconds: number },
 ): Promise<number> {
-  const cutoff = now - graceSeconds;
-  // Both deletes pick their rows with the same subquery rather than a list of
-  // ids read first: D1 allows 100 bound values per statement, so a backlog of
-  // more than 100 finished watches (the sweep having been down for a while)
-  // made both statements fail, on that run and on every run after it.
-  const stale = `status = 'completed' AND completed_at IS NOT NULL AND completed_at <= ?`;
-  // Events first, explicitly: D1 doesn't enforce ON DELETE CASCADE unless
-  // PRAGMA foreign_keys is on, which isn't guaranteed per-connection.
-  await db
-    .prepare(`DELETE FROM events WHERE watch_id IN (SELECT id FROM watches WHERE ${stale})`)
-    .bind(cutoff)
-    .run();
-  const res = await db.prepare(`DELETE FROM watches WHERE ${stale}`).bind(cutoff).run();
-  return res.meta?.changes ?? 0;
+  // Runs on every poll, so neither lookup may walk the year of parcels we keep:
+  // the account one is bounded by idx_watches_completed, and the unary + sends
+  // the guest one to idx_watches_user, which reads guest rows only.
+  const stale = [
+    { where: `user_id IS NOT NULL AND status = 'completed' AND completed_at <= ?`, cutoff: now - keep.accountSeconds },
+    { where: `user_id IS NULL AND +status = 'completed' AND +completed_at <= ?`, cutoff: now - keep.guestSeconds },
+  ];
+
+  // Delete by condition, not by a list of ids: D1 allows 100 bound values per
+  // statement, so a list fails once more than 100 parcels are due.
+  // Events go explicitly: D1 doesn't enforce ON DELETE CASCADE unless
+  // PRAGMA foreign_keys is on, which isn't guaranteed per-connection. The batch
+  // is one transaction, so a watch never loses its history without going too.
+  const results = await db.batch(
+    stale.flatMap(({ where, cutoff }) => [
+      db.prepare(`DELETE FROM events WHERE watch_id IN (SELECT id FROM watches WHERE ${where})`).bind(cutoff),
+      db.prepare(`DELETE FROM watches WHERE ${where}`).bind(cutoff),
+    ]),
+  );
+  return (results[1].meta?.changes ?? 0) + (results[3].meta?.changes ?? 0);
 }
 
 export async function recordEvent(

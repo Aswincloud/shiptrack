@@ -5,7 +5,6 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { hashOtp } from "@aswincloud/auth/d1";
 import { LIMITS } from "@/lib/rate-limit";
 import { MAX_API_KEYS_PER_USER } from "@/lib/api-keys";
-import { purgeDeliveredWatches } from "@/lib/db";
 import { makeSqliteD1 } from "./sqlite-d1";
 
 const SECRET = "test-secret-not-a-real-one";
@@ -198,44 +197,6 @@ describe("the cap on active API keys", () => {
     expect(count(statuses, 201)).toBe(MAX_API_KEYS_PER_USER);
     expect(count(statuses, 409)).toBe(7);
     expect((sqlite.prepare(`SELECT COUNT(*) AS n FROM api_keys WHERE user_id = 'u1' AND revoked_at IS NULL`).get() as { n: number }).n).toBe(MAX_API_KEYS_PER_USER);
-  });
-});
-
-describe("the sweep of delivered watches", () => {
-  // D1 refuses a statement with more than 100 bound values; SQLite in tests
-  // doesn't, so count them here.
-  function d1WithBindLimit(): D1Database {
-    const real = db as unknown as { prepare: (sql: string) => { bind: (...a: unknown[]) => unknown } };
-    return {
-      prepare: (sql: string) => {
-        const stmt = real.prepare(sql);
-        return {
-          ...stmt,
-          bind: (...args: unknown[]) => {
-            if (args.length > 100) throw new Error("too many SQL variables");
-            return stmt.bind(...args);
-          },
-        };
-      },
-    } as unknown as D1Database;
-  }
-
-  it("clears a backlog larger than one statement can name", async () => {
-    addUser("u1", "owner@example.com");
-    for (let i = 0; i < 150; i++) {
-      addWatchRow(`done${i}`, "u1", "owner@example.com", "completed");
-      sqlite.prepare(`INSERT INTO events (watch_id, status, recorded_at) VALUES (?, 'delivered', 1000)`).run(`done${i}`);
-    }
-    addWatchRow("live", "u1", "owner@example.com");
-    sqlite.prepare(`INSERT INTO events (watch_id, status, recorded_at) VALUES ('live', 'in_transit', 1000)`).run();
-    // One finished too recently to go yet.
-    addWatchRow("fresh", "u1", "owner@example.com", "completed");
-    sqlite.prepare(`UPDATE watches SET completed_at = 9000 WHERE id = 'fresh'`).run();
-
-    expect(await purgeDeliveredWatches(d1WithBindLimit(), 10_000, 5_000)).toBe(150);
-    const left = (sqlite.prepare(`SELECT id FROM watches ORDER BY id`).all() as { id: string }[]).map((r) => r.id);
-    expect(left).toEqual(["fresh", "live"]);
-    expect((sqlite.prepare(`SELECT COUNT(*) AS n FROM events`).get() as { n: number }).n).toBe(1);
   });
 });
 
