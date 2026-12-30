@@ -375,6 +375,24 @@ h1, h2, h3 {
 .under h2 { margin: 0 0 14px; font-size: 24px; font-weight: 700; font-stretch: 104%; }
 .under aside { display: grid; gap: 36px; }
 
+/* The journey on a map (RouteMapDrawing.tsx). */
+.route-map { margin: 0 0 26px; }
+.route-map > div { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--neutral-bg); }
+.route-map svg { display: block; }
+.route-map .land { fill: var(--card); }
+.route-map .coast { fill: none; stroke: var(--muted-soft); stroke-width: 1.3px; vector-effect: non-scaling-stroke; }
+.route-map .states { fill: none; stroke: var(--border); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.route-map polyline { fill: none; stroke: var(--fg); stroke-width: 3.5px; stroke-linejoin: round; stroke-linecap: round; }
+.route-map polyline.ahead { stroke-dasharray: 1 9; }
+.route-map text { font-size: 15px; font-weight: 700; fill: var(--fg); paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+.route-map circle { fill: var(--card); stroke: var(--fg); stroke-width: 2.5px; }
+.route-map .past circle { fill: var(--fg); stroke: var(--card); }
+.route-map .here rect { fill: var(--fg); stroke: var(--card); stroke-width: 2.5px; paint-order: stroke; }
+.route-map .here .tape { fill: var(--moving); stroke: none; }
+.route-map .around circle { fill: var(--muted); stroke: none; }
+.route-map .around text { font-size: 13px; font-weight: 500; fill: var(--muted); }
+.route-map figcaption { margin-top: 8px; color: var(--muted); font-size: 15px; }
+
 .stops { list-style: none; margin: 0; padding: 0; }
 .stops > li { position: relative; padding: 0 0 24px 32px; }
 .stops > li::before { content: ""; position: absolute; left: 0; top: 7px; width: 13px; height: 13px; border-radius: 50%; background: var(--fg); }
