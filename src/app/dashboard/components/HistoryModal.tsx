@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import type { TrackingResult } from "@/carriers/types";
 import { buttonGhostStyle, cardStyle, statusPillStyle } from "../../styles";
 import { Timeline } from "../../components/Timeline";
+import { CopyButton } from "../../components/CopyButton";
 import { ShareButton } from "../../components/ShareButton";
 import { useScrollLock } from "../../components/useScrollLock";
 import { useDialogFocus } from "../../components/useDialogFocus";
@@ -68,7 +69,7 @@ export function HistoryModal({ watch, onClose }: { watch: ClientWatch; onClose: 
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="history-title"
+      aria-label={`Tracking history for ${watch.trackingNumber}`}
       onClick={onClose}
       style={{
         outline: "none",
@@ -89,9 +90,11 @@ export function HistoryModal({ watch, onClose }: { watch: ClientWatch; onClose: 
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, padding: "20px 24px", borderBottom: "1px solid var(--border)" }}>
           <div>
-            <div id="history-title" style={{ fontWeight: 600, fontSize: 15 }}>
-              <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}>Tracking history for </span>
+            {/* Nothing may touch the number: hidden text right before it was
+                picked up by a double-click and copied along ("for77612345678"). */}
+            <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, fontSize: 15 }}>
               <code>{watch.trackingNumber}</code>
+              <CopyButton value={watch.trackingNumber} />
             </div>
             <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 2 }}>
               {carrierName(watch.carrier)}

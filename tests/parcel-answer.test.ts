@@ -29,6 +29,14 @@ describe("the answer band", () => {
     expect(text(result({ status: "unknown" }))).toBe("Update received");
     expect(text(result({ events: [at("In transit", undefined, "")] }))).toBe("On the way The courier says “In transit”.");
   });
+  it("lists where each scan sent the parcel, not only where it was", () => {
+    const list = (location: string, description = "Processed & Forwarded to Service Center") =>
+      renderToStaticMarkup(createElement(Timeline, { events: [at(description, location)] })).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(list("Pondicherry hub, TN -to- KOTTAKUPPAM -VAN DELIVERY, TN")).toMatch(/Pondicherry hub .*Service Center To Kottakuppam Van Delivery/);
+    // Nothing to add when there is one place, or the scan's own words name it.
+    expect(list("Pondicherry hub, TN")).not.toContain(" To ");
+    expect(list("Ahmedabad", "Despatched to Ahmedabad")).not.toContain(" To ");
+  });
   it("escapes what the courier sent", () => {
     const html = renderToStaticMarkup(createElement(Timeline, { events: [at("<img src=x onerror=alert(1)>", "<b>Pune</b>")] }));
     expect(html).not.toMatch(/<img|<b>/);

@@ -1,6 +1,6 @@
 import type { TrackingEvent } from "@/carriers/types";
 import { parseCarrierDate } from "@/lib/dates";
-import { shortTime, stopsOf } from "@/lib/journey";
+import { sentTo, shortTime, stopsOf } from "@/lib/journey";
 
 // Every scan, newest first, grouped by the place it happened. Shared by the
 // result page, the shared tracking page and the dashboard's history window.
@@ -20,10 +20,16 @@ export function Timeline({ events }: { events: TrackingEvent[] }) {
             .reverse()
             .map((ev, j) => {
               const at = parseCarrierDate(ev.timestamp);
+              // The heading above only says where it was; some couriers also
+              // say where that scan sent it.
+              const to = sentTo(ev);
               return (
                 <div className="scan" key={j}>
                   {at ? <time dateTime={at.toISOString()}>{shortTime(at)}</time> : <span className="when">{ev.timestamp}</span>}
-                  <div>{ev.description}</div>
+                  <div>
+                    {ev.description}
+                    {to && <div className="to">To {to}</div>}
+                  </div>
                 </div>
               );
             })}
