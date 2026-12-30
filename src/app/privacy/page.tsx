@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <PolicyLayout title="Privacy Policy" subtitle="Last updated: 29 December 2026">
+    <PolicyLayout title="Privacy Policy" subtitle="Last updated: 30 December 2026">
       <p style={pStyle}>
         ShipTrack is a free, open-source shipment tracking tool. This policy
         explains what we collect and why. Source code:{" "}
@@ -33,6 +33,7 @@ export default function PrivacyPage() {
         <li>No payment information — the service is free.</li>
         <li>No third-party analytics, tracking pixels, or advertising cookies.</li>
         <li>No IP-address logging beyond Cloudflare&apos;s standard request logs (which we don&apos;t aggregate or analyse).</li>
+        <li>No list of who looked up which parcel. The recent lookups on the home page are kept in your own browser, and you can clear them there.</li>
         <li>We never see or store your raw password — only the PBKDF2 hash.</li>
       </ul>
 
