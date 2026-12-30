@@ -400,7 +400,7 @@ export function Home() {
             }
           />
         )}
-        {!fresh && !loading && <RecentParcels current={result?.trackingNumber} onPick={lookAgain} />}
+        {!fresh && !loading && <RecentParcels current={result ? { carrier: resolvedCarrier ?? result.carrier, tracking: result.trackingNumber } : undefined} onPick={lookAgain} />}
       </main>
     </>
   );

@@ -2,12 +2,13 @@
 
 import { useSyncExternalStore } from "react";
 import { carrierName } from "@/carriers/names";
-import { forgetAllParcels, forgetParcel, noRecentParcels, onRecentChange, recentParcels, type RecentParcel } from "@/lib/recent";
+import { forgetAllParcels, forgetParcel, noRecentParcels, onRecentChange, recentParcels, withoutRecent, type RecentParcel } from "@/lib/recent";
 import { TimeAgo } from "./TimeAgo";
 
 /** Parcels looked up in this browser before. Nothing at all until there is one. */
-export function RecentParcels({ current, onPick }: { current?: string; onPick: (p: RecentParcel) => void }) {
-  const list = useSyncExternalStore(onRecentChange, recentParcels, noRecentParcels).filter((p) => p.tracking !== current);
+export function RecentParcels({ current, onPick }: { current?: Pick<RecentParcel, "carrier" | "tracking">; onPick: (p: RecentParcel) => void }) {
+  const all = useSyncExternalStore(onRecentChange, recentParcels, noRecentParcels);
+  const list = current ? withoutRecent(all, current) : all;
   if (list.length === 0) return null;
   return (
     <section className="wrap recent" aria-labelledby="recent-title">
