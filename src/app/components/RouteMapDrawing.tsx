@@ -1,37 +1,37 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import type { TrackingResult } from "@/carriers/types";
 import { INDIA, STATES } from "@/lib/map/india";
-import { landmarks, mapRoute } from "@/lib/map/locate";
+import { allTowns, landmarks, mapRoute, type MapRoute } from "@/lib/map/locate";
+import { useMapView } from "./useMapView";
 
 // The outline and towns come with this file, so load it through RouteMap.
 
 /** At least this much country around a short journey: 6.5 degrees, about 700 km. */
 const MIN_SPAN = 130;
+/** With less country than this across the frame, smaller towns are named too: 5.5 degrees, about 600 km. */
+const CLOSE_SPAN = 110;
 type Box = [left: number, top: number, right: number, bottom: number];
 const hits = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
 export default function RouteMapDrawing({ result }: { result: TrackingResult }) {
   const route = useMemo(() => mapRoute(result), [result]);
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    if (!box.current) return;
-    const seen = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
-    seen.observe(box.current);
-    return () => seen.disconnect();
-  }, []);
-  if (!route) return null;
-  const { points, missing } = route;
+  return route ? <Drawing {...route} /> : null;
+}
 
-  const height = Math.max(240, Math.min(380, Math.round(width * 0.62)));
-  const xs = points.map((p) => p.x);
-  const ys = points.map((p) => p.y);
-  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  // Units of the drawing to a pixel, with room at the edges for the names.
-  const unit = Math.max((right - left) / Math.max(width - 190, 60), (bottom - top) / (height - 90), MIN_SPAN / Math.max(width, 320));
-  const px = (x: number, y: number): [number, number] => [width / 2 + (x - (left + right) / 2) / unit, height / 2 + (y - (top + bottom) / 2) / unit];
+function Drawing({ points, missing }: MapRoute) {
+  const { box, width, height, view, moved, zoomBy, reset, maxed, handlers } = useMapView((w, h) => {
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+    const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    // Units of the drawing to a pixel, with room at the edges for the names.
+    const unit = Math.max((right - left) / Math.max(w - 190, 60), (bottom - top) / (h - 90), MIN_SPAN / Math.max(w, 320));
+    return { x: (left + right) / 2, y: (top + bottom) / 2, unit };
+  });
+  const { unit } = view;
+  const px = (x: number, y: number): [number, number] => [width / 2 + (x - view.x) / unit, height / 2 + (y - view.y) / unit];
+  const inFrame = (x: number, y: number, edge = 6) => x > edge && y > edge && x < width - edge && y < height - edge;
 
   // Names: the parcel's towns first, each where it fits; a landmark only if it does.
   const taken: Box[] = points.map((p) => px(p.x, p.y)).map(([x, y]) => [x - 9, y - 9, x + 9, y + 9]);
@@ -42,9 +42,11 @@ export default function RouteMapDrawing({ result }: { result: TrackingResult }) 
     const steps = Math.floor(Math.hypot(bx - ax, by - ay) / 8);
     for (let n = 2; n < steps - 1; n++) {
       const [x, y] = [ax + ((bx - ax) * n) / steps, ay + ((by - ay) * n) / steps];
-      taken.push([x - 2, y - 2, x + 2, y + 2]);
+      if (inFrame(x, y, -4)) taken.push([x - 2, y - 2, x + 2, y + 2]);
     }
   });
+  if (width > 0) taken.push([width - 52, 0, width, 94]); // the zoom buttons
+  if (moved) taken.push([width - 124, 90, width, 136]);
   const place = (name: string, x: number, y: number, size: number, must: boolean) => {
     const w = name.length * size * 0.56;
     const h = size * 1.15;
@@ -64,14 +66,21 @@ export default function RouteMapDrawing({ result }: { result: TrackingResult }) 
     if (seen.has(p.name)) return [];
     seen.add(p.name);
     const [x, y] = px(p.x, p.y);
-    return [{ ...p, x, y, label: place(p.name, x, y, 15, true) }];
+    return inFrame(x, y, -10) ? [{ ...p, x, y, label: place(p.name, x, y, 15, true) }] : [];
   });
-  const around = landmarks().flatMap((c) => {
+  // Closer in there is room for smaller towns, and a reason to show them.
+  let room = 28;
+  const around = [...landmarks(), ...(unit * width < CLOSE_SPAN ? allTowns() : [])].flatMap((c) => {
+    if (room === 0) return [];
     const [x, y] = px(c.x, c.y);
     const dot: Box = [x - 3, y - 3, x + 3, y + 3];
-    if (seen.has(c.name) || x < 6 || y < 6 || x > width - 6 || y > height - 6 || taken.some((t) => hits(t, dot))) return [];
+    if (!inFrame(x, y) || seen.has(c.name) || taken.some((t) => hits(t, dot))) return [];
     const label = place(c.name, x, y, 13, false);
-    return label ? [{ name: c.name, x, y, label }] : [];
+    if (!label) return [];
+    room--;
+    seen.add(c.name);
+    taken.push(dot);
+    return [{ name: c.name, x, y, label }];
   });
   const line = (ps: typeof points) => ps.map((p) => px(p.x, p.y).map((n) => n.toFixed(1)).join()).join(" ");
   const done = points.filter((p) => p.state !== "next");
@@ -79,10 +88,10 @@ export default function RouteMapDrawing({ result }: { result: TrackingResult }) 
 
   return (
     <figure className="route-map">
-      <div ref={box} style={{ height }}>
+      <div ref={box} className="frame" style={{ height, touchAction: moved ? "none" : "pan-y" }} {...handlers}>
         {width > 0 && (
           <svg width={width} height={height} role="img" aria-label={`Map of the journey: ${points.map((p) => p.name).join(", ")}`}>
-            <g transform={`translate(${width / 2} ${height / 2}) scale(${1 / unit}) translate(${-(left + right) / 2} ${-(top + bottom) / 2})`}>
+            <g transform={`translate(${width / 2} ${height / 2}) scale(${1 / unit}) translate(${-view.x} ${-view.y})`}>
               <path className="land" d={INDIA} />
               <path className="states" d={STATES} />
               <path className="coast" d={INDIA} />
@@ -110,6 +119,11 @@ export default function RouteMapDrawing({ result }: { result: TrackingResult }) 
             ))}
           </svg>
         )}
+        <div className="zoom" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+          <button type="button" onClick={() => zoomBy(1.8)} disabled={maxed === "in"} aria-label="Zoom in" title="Zoom in">+</button>
+          <button type="button" onClick={() => zoomBy(1 / 1.8)} disabled={maxed === "out"} aria-label="Zoom out" title="Zoom out">−</button>
+          {moved && <button type="button" className="whole" onClick={reset}>Whole route</button>}
+        </div>
       </div>
       <figcaption>
         Straight lines between the towns the courier named, not the road it took.
