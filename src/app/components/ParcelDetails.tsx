@@ -4,6 +4,7 @@ import { formatEta } from "@/lib/dates";
 import { headline, tidyPlace } from "@/lib/journey";
 import { CopyButton } from "./CopyButton";
 import { KeepChatClear } from "./KeepChatClear";
+import { RouteMap } from "./RouteMap";
 import { ShareButton } from "./ShareButton";
 import { Timeline } from "./Timeline";
 
@@ -27,6 +28,7 @@ export function ParcelDetails({
     <div className="wrap under">
       <section>
         <h2>The journey so far</h2>
+        <RouteMap result={result} />
         <Timeline events={result.events} />
         <p style={{ color: "var(--muted)", fontSize: 15, margin: 0 }}>Times are Indian time.</p>
       </section>

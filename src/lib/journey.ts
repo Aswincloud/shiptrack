@@ -130,7 +130,7 @@ const inPlace = (place: string) => (isHub(place) ? `at the ${place}` : `in ${pla
  * The scan that delivered it, not paperwork added later ("POD uploaded"), which
  * keeps the delivered status. -1 if only the courier's summary says delivered.
  */
-function deliveryIndex(events: TrackingEvent[]): number {
+export function deliveryIndex(events: TrackingEvent[]): number {
   let i = events.findLastIndex((e) => e.status === "delivered");
   while (i > 0 && events[i - 1].status === "delivered") i--;
   return i;
@@ -143,7 +143,7 @@ function deliveryIndex(events: TrackingEvent[]): number {
  * just the previous stop: an "Arrived" with no place, after leaving Chennai, is
  * an arrival somewhere else.
  */
-function placeNow(s: Shipment): string | undefined {
+export function placeNow(s: Shipment): string | undefined {
   const i = s.status === "delivered" ? deliveryIndex(s.events) : s.events.length - 1;
   const scan = s.events[i];
   if (!scan) return undefined;
