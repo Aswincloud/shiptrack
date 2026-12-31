@@ -154,7 +154,7 @@ function WatchRow({
           </label>
           <label>
             Check
-            <IntervalPicker value={intervalSeconds} onChange={setIntervalSeconds} style={{ width: "100%" }} />
+            <IntervalPicker value={intervalSeconds} onChange={setIntervalSeconds} style={{ width: "100%", fontSize: 16 }} />
           </label>
         </div>
         <div className="actions">

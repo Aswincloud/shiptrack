@@ -218,6 +218,72 @@ h1, h2, h3 {
   text-wrap: balance;
 }
 
+/* ---- Dropdowns ---------------------------------------------------------
+   Still real <select>s. Every browser gets our arrow; those that can style the
+   open list (appearance: base-select, Chrome and Edge 135+) get that as well,
+   and the rest open their own. Not in the old look. */
+:where(:root:not([data-look="classic"])) select {
+  appearance: none;
+  padding-right: 34px !important; /* room for the arrow, over inputStyle's own */
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-position: right 13px top 50%, right 7px top 50%;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+:where(:root:not([data-look="classic"])) option { background-color: var(--card); color: var(--fg); }
+
+@supports (appearance: base-select) {
+  :where(:root:not([data-look="classic"])) select,
+  :where(:root:not([data-look="classic"])) select::picker(select) { appearance: base-select; }
+  :where(:root:not([data-look="classic"])) select { background-image: none; padding-right: 12px !important; align-items: center; gap: 10px; }
+  :where(:root:not([data-look="classic"])) select::picker-icon {
+    content: "";
+    width: 11px;
+    height: 7px;
+    flex: none;
+    background: currentColor;
+    clip-path: polygon(0 0, 50% 68%, 100% 0, 100% 32%, 50% 100%, 0 32%);
+    transition: rotate 0.15s;
+  }
+  :where(:root:not([data-look="classic"])) select:open::picker-icon { rotate: 180deg; }
+  :where(:root:not([data-look="classic"])) select::picker(select) {
+    margin-block: 6px;
+    padding: 6px;
+    min-width: anchor-size(width);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--fg);
+    box-shadow: 0 12px 32px -8px rgba(8, 26, 21, 0.35);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  :where(:root:not([data-look="classic"])) option {
+    padding: 9px 12px;
+    border-radius: 6px;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.25;
+    white-space: normal;
+    cursor: pointer;
+  }
+  :where(:root:not([data-look="classic"])) option:hover,
+  :where(:root:not([data-look="classic"])) option:focus-visible { background-color: var(--neutral-bg); }
+  :where(:root:not([data-look="classic"])) option:checked { background-color: var(--moving); color: #0f2e26; font-weight: 700; }
+  /* No :where: it has to win over ".band :focus-visible", meant for the band's own colours. */
+  :root:not([data-look="classic"]) select option:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+  :where(:root:not([data-look="classic"])) option::checkmark { order: 1; margin-left: auto; }
+}
+
+/* High contrast drops background images, our arrow with them: use the browser's own. */
+@media (forced-colors: active) {
+  :where(:root:not([data-look="classic"])) select { appearance: auto; background-image: none; padding-right: 14px !important; }
+  @supports (appearance: base-select) {
+    :where(:root:not([data-look="classic"])) select::picker(select) { appearance: auto; }
+  }
+}
+
 ::selection {
   background: var(--selection);
 }
@@ -345,8 +411,7 @@ h1, h2, h3 {
 /* The band colour is also the button's text colour, so fade the fill, not both. */
 .find-row button:disabled { opacity: 0.78; }
 .find-courier { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 16px; }
-.find-courier select { background: transparent; color: inherit; border: 0; border-bottom: 2px solid currentColor; border-radius: 0; padding: 3px 2px; font-weight: 600; font-size: 16px; max-width: 100%; }
-.find-courier option { background: var(--card); color: var(--fg); }
+.find-courier select { background-color: transparent; color: inherit; border: 0; border-bottom: 2px solid currentColor; border-radius: 0; padding-block: 3px; padding-left: 2px; font-weight: 600; font-size: 16px; max-width: 100%; }
 .compact .find { max-width: 640px; }
 .compact .find-row input { font-size: 17px; padding: 8px 14px; }
 .compact .find-row button { font-size: 16px; padding: 8px 20px; }
