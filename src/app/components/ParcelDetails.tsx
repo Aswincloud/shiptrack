@@ -6,6 +6,7 @@ import { CopyButton } from "./CopyButton";
 import { KeepChatClear } from "./KeepChatClear";
 import { RouteMap } from "./RouteMap";
 import { ShareButton } from "./ShareButton";
+import { SupportLink } from "./SupportLink";
 import { Timeline } from "./Timeline";
 
 // Everything under the band once a parcel is found: how it got here, the alert
@@ -66,6 +67,13 @@ export function ParcelDetails({
             <ShareButton url={shareUrl} title={`Track ${result.trackingNumber}`} text={`${carrierName} parcel ${result.trackingNumber}: ${headline(result)}`} />
           </div>
         </section>
+        {/* Asked once, when the parcel has arrived and nothing else is wanted. */}
+        {result.status === "delivered" && (
+          <section>
+            <p style={{ margin: "0 0 10px", color: "var(--muted)" }}>ShipTrack is free and has no ads. If it helped, you can chip in.</p>
+            <SupportLink />
+          </section>
+        )}
       </aside>
     </div>
   );

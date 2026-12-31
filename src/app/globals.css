@@ -503,7 +503,11 @@ h1, h2, h3 {
 .couriers li[data-match="yes"] a, .couriers li[data-match="yes"] b { text-decoration: underline; text-decoration-color: var(--moving); text-decoration-thickness: 5px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
 
 .site-footer { padding-block: 28px 40px; color: var(--muted); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px 24px; }
-.site-footer a { color: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.support { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border: 1.5px solid var(--border-strong); border-radius: 8px; color: var(--fg); font-weight: 600; font-size: 15px; text-decoration: none; }
+.support svg { color: var(--stuck); flex: none; }
+.support:hover { background: var(--neutral-bg); }
+.site-footer { align-items: center; }
+.site-footer a:not(.support) { color: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 
 .look-switch { display: inline; }
 .look-switch button { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
