@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 export const inputStyle: CSSProperties = {
-  background: "var(--card)",
+  backgroundColor: "var(--card)", // not "background": a dropdown's arrow is a background image
   color: "var(--fg)",
   border: "1.5px solid var(--border-strong)",
   borderRadius: 8,

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { inputStyle, buttonStyle, buttonGhostStyle, cardStyle } from "../../styles";
 import { IntervalPicker } from "../../components/IntervalPicker";
 import type { ClientWatch, CarrierOption } from "./types";
+import { dropdownOpen } from "../../components/dropdownOpen";
 import { useScrollLock } from "../../components/useScrollLock";
 import { useDialogFocus } from "../../components/useDialogFocus";
 
@@ -47,7 +48,7 @@ export function AddWatchModal({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !dropdownOpen()) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -198,7 +199,7 @@ export function AddWatchModal({
           </label>
           <label style={addLabel}>
             Check every
-            <IntervalPicker value={interval} onChange={setIntervalState} style={{ width: "100%" }} />
+            <IntervalPicker value={interval} onChange={setIntervalState} style={{ width: "100%", fontSize: 16 }} />
           </label>
           {error && <div role="alert" style={{ fontSize: 13, color: "var(--danger)" }}>{error}</div>}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 4 }}>

@@ -129,7 +129,7 @@ export function NotifyForm({
         />
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <span style={{ color: "var(--muted)" }}>Check</span>
-          <IntervalPicker value={intervalSeconds} onChange={setIntervalSeconds} />
+          <IntervalPicker value={intervalSeconds} onChange={setIntervalSeconds} style={{ fontSize: 16 }} />
         </div>
         <button type="submit" disabled={submitting || !email.trim()} style={buttonStyle}>
           {submitting ? "Turning on…" : "Turn on alerts"}
