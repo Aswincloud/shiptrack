@@ -269,10 +269,18 @@ h1, h2, h3 {
     cursor: pointer;
   }
   :where(:root:not([data-look="classic"])) option:hover,
-  :where(:root:not([data-look="classic"])) option:focus-visible { background-color: var(--neutral-bg); outline: none; }
+  :where(:root:not([data-look="classic"])) option:focus-visible { background-color: var(--neutral-bg); }
   :where(:root:not([data-look="classic"])) option:checked { background-color: var(--moving); color: #0f2e26; font-weight: 700; }
-  :where(:root:not([data-look="classic"])) option:checked:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+  :where(:root:not([data-look="classic"])) option:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
   :where(:root:not([data-look="classic"])) option::checkmark { order: 1; margin-left: auto; }
+}
+
+/* High contrast drops background images, our arrow with them: use the browser's own. */
+@media (forced-colors: active) {
+  :where(:root:not([data-look="classic"])) select { appearance: auto; background-image: none; padding-right: 14px !important; }
+  @supports (appearance: base-select) {
+    :where(:root:not([data-look="classic"])) select::picker(select) { appearance: auto; }
+  }
 }
 
 ::selection {
