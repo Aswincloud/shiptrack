@@ -224,7 +224,7 @@ h1, h2, h3 {
    and the rest open their own. Not in the old look. */
 :where(:root:not([data-look="classic"])) select {
   appearance: none;
-  padding-right: 34px;
+  padding-right: 34px !important; /* room for the arrow, over inputStyle's own */
   background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%);
   background-position: right 13px top 50%, right 7px top 50%;
   background-size: 6px 6px;
@@ -236,7 +236,7 @@ h1, h2, h3 {
 @supports (appearance: base-select) {
   :where(:root:not([data-look="classic"])) select,
   :where(:root:not([data-look="classic"])) select::picker(select) { appearance: base-select; }
-  :where(:root:not([data-look="classic"])) select { background-image: none; padding-right: 12px; align-items: center; gap: 10px; }
+  :where(:root:not([data-look="classic"])) select { background-image: none; padding-right: 12px !important; align-items: center; gap: 10px; }
   :where(:root:not([data-look="classic"])) select::picker-icon {
     content: "";
     width: 11px;
