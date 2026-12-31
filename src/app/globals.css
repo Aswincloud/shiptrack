@@ -271,7 +271,8 @@ h1, h2, h3 {
   :where(:root:not([data-look="classic"])) option:hover,
   :where(:root:not([data-look="classic"])) option:focus-visible { background-color: var(--neutral-bg); }
   :where(:root:not([data-look="classic"])) option:checked { background-color: var(--moving); color: #0f2e26; font-weight: 700; }
-  :where(:root:not([data-look="classic"])) option:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+  /* No :where: it has to win over ".band :focus-visible", meant for the band's own colours. */
+  :root:not([data-look="classic"]) select option:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
   :where(:root:not([data-look="classic"])) option::checkmark { order: 1; margin-left: auto; }
 }
 
