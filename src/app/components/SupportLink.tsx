@@ -1,5 +1,5 @@
 /** The site is free; this is the one place it asks. Same account as .github/FUNDING.yml. */
-export const SPONSOR_URL = "https://github.com/sponsors/Aswinmcw";
+export const SPONSOR_URL = "https://github.com/sponsors/Aswincloud";
 
 export function SupportLink({ children = "Support ShipTrack" }: { children?: string }) {
   return (
