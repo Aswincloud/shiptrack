@@ -9,6 +9,7 @@ import { readLook } from "@/lib/look";
 import { ClassicHeader } from "./classic/ClassicHeader";
 import { CourierNotice } from "./components/CourierNotice";
 import { LookSwitch } from "./components/LookSwitch";
+import { SupportLink } from "./components/SupportLink";
 import "./globals.css";
 import "./classic/classic.css";
 
@@ -179,6 +180,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             Free and open source, made by <a href="mailto:aswin@aswincloud.com">Aswin</a>
           </span>
           <LookSwitch look={look} />
+          <SupportLink />
         </footer>
 
         <Script id="chatwoot-settings" strategy="afterInteractive">

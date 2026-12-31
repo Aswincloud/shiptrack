@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SPONSOR_URL } from "../components/SupportLink";
 import Link from "next/link";
 import { PolicyLayout, pStyle } from "../components/PolicyLayout";
 
@@ -57,6 +58,18 @@ const QA: { q: string; a: React.ReactNode; aText: string }[] = [
     ),
     aText:
       "Yes. Look up a parcel and use “Get notified” under the result. It works for parcels on the move and for numbers the carrier hasn't scanned yet. We email you a confirmation link first, and alerts only start once you open it and press “Turn on alerts”. WhatsApp, where offered, uses a one-time code instead. An account is still worth having to keep several watches in one place, change how often each is checked, and see their history.",
+  },
+  {
+    q: "How can I support ShipTrack?",
+    a: (
+      <>
+        Everything stays free either way. If it saves you time, you can{" "}
+        <a href={SPONSOR_URL}>sponsor it on GitHub</a>, once or monthly. It helps
+        pay for WhatsApp messages and hosting.
+      </>
+    ),
+    aText:
+      "Everything stays free either way. If it saves you time, you can sponsor it on GitHub, once or monthly. It helps pay for WhatsApp messages and hosting.",
   },
   {
     q: "Is my password safe?",
