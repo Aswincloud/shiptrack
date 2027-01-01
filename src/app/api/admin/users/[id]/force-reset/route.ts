@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getEnv } from "@/lib/env";
 import { requireAdmin } from "@/lib/auth";
 import { getUserById } from "@/lib/db";
-import { signToken } from "@aswincloud/auth";
-import { securityStamp } from "@aswincloud/auth/d1";
+import { createPasswordResetToken } from "@aswincloud/auth/d1";
 import { sendEmail, passwordResetEmail } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
@@ -22,15 +21,13 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const target = await getUserById(env.DB, id);
   if (!target) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
-  // Same subject as a self-requested reset: /api/auth/reset only accepts a
-  // token bound to the account's current security stamp. Signing the bare user
-  // id, as this did, mailed a link that could never be used.
-  const token = await signToken(
-    env.TOKEN_SECRET,
-    `${target.id}:${await securityStamp(target)}`,
-    "password_reset",
-    PASSWORD_RESET_TTL_SECONDS,
-  );
+  // Let the package make the token that /api/auth/reset checks. What it is
+  // bound to (the password and email today) is the package's business: a token
+  // signed by hand here breaks whenever that changes.
+  const token = await createPasswordResetToken(target, {
+    secret: env.TOKEN_SECRET,
+    ttlSeconds: PASSWORD_RESET_TTL_SECONDS,
+  });
   const resetUrl = `${env.APP_URL.replace(/\/$/, "")}/reset?token=${encodeURIComponent(token)}`;
   const tpl = passwordResetEmail({ resetUrl, ttlHours: 1 });
   try {
