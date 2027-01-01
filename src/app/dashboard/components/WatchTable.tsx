@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { inputStyle, buttonStyle, buttonGhostStyle, intervalLabel } from "../../styles";
 import { IntervalPicker } from "../../components/IntervalPicker";
 import type { ClientWatch } from "./types";
@@ -178,7 +179,10 @@ function WatchRow({
     <li>
       <span className="tile" data-tone={tone} aria-hidden />
       <div className="what">
-        <strong>{name}</strong>
+        {/* The full answer, with the map, as if looked up on the home page. */}
+        <Link className="name" href={`/?${new URLSearchParams({ carrier: w.carrier, tracking: w.trackingNumber })}`}>
+          <strong>{name}</strong>
+        </Link>
         <div className="status">{statusText}</div>
         <div className="small">
           {courier}
