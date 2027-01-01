@@ -537,6 +537,8 @@ h1, h2, h3 {
 .parcels .tile { width: 40px; height: 40px; border-radius: 6px; margin-top: 3px; background: linear-gradient(90deg, var(--c) 40%, var(--bg) 40% 60%, var(--c) 60%); }
 .tile[data-tone="moving"] { --c: var(--moving); } .tile[data-tone="done"] { --c: var(--done); } .tile[data-tone="stuck"] { --c: var(--stuck); } .tile[data-tone="waiting"] { --c: var(--border-strong); }
 .parcels strong { font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+.parcels .name { color: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.parcels .name:hover { text-decoration-color: currentColor; }
 .parcels .status { font-weight: 600; }
 .parcels .small { color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
 .parcels .actions { display: flex; gap: 8px; flex-wrap: wrap; align-self: center; }
